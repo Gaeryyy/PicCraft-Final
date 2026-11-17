@@ -1,0 +1,9 @@
+{
+  "name": "@paper-design/shaders",
+  "version": "0.0.82",
+  "tarball": "https://registry.npmjs.org/@paper-design/shaders/-/shaders-0.0.82.tgz",
+  "integrity": "sha512-eCxYQrrCxRVc4KG8sLSQecsq8Ymstbaq/FqZjq/fhOa6UiR1ZZfdMO5IJpHmwL0GYmfzvZVQ4l8ZOLux0uLVdg==",
+  "repository": "https://github.com/paper-design/shaders",
+  "gitHead": "14c06ef5c8c7863e8efec89f85243e118c747ca9",
+  "license": "Apache-2.0"
+}

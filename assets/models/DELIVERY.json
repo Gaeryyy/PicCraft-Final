@@ -1,0 +1,241 @@
+{
+  "source": "队友2交付（2026-11-12）",
+  "files": [
+    {
+      "file": "assets/models/u2netp.onnx",
+      "sha256": "309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8"
+    },
+    {
+      "file": "assets/background_patterns_original/008837cbaf1a27473fe0ece8cb7e6a30.jpg",
+      "sha256": "46939499d0d0a56fd2b45c31b24df5e6bc14b335e0814a0a39029a7a68332773"
+    },
+    {
+      "file": "assets/background_patterns_original/009094883b2ee1d3f04c9eea5172c2f1.jpg",
+      "sha256": "249b6106d109a231e9056d43a7d154d6c5ff7e25e71182a22aad8470ab0f8a90"
+    },
+    {
+      "file": "assets/background_patterns_original/02302c22b3dedf51eeaa4938b1f412e5.jpg",
+      "sha256": "9c00782652e63d337e0f874e044d9dc1fb8af35156d40600d5708a2426badfc2"
+    },
+    {
+      "file": "assets/background_patterns_original/047f9822690f692bb8fdb7afcf404553.jpg",
+      "sha256": "2a300bd14fb0482b722f0aaeaabe08d7f44a1ec7bab02dadcb0eac7f1ad7c1a4"
+    },
+    {
+      "file": "assets/background_patterns_original/0ff2ddc38bba28336a42a3026e51fe89.jpg",
+      "sha256": "00caa9c881d3ea50cb5aeadced5e482f6b5a0bad8da7866056968c85a4ced743"
+    },
+    {
+      "file": "assets/background_patterns_original/1b227f5d9219c2206aa6f46bfb67b1c9.jpg",
+      "sha256": "3ff5fa96fe2a4409cedee9d10c0a09765aee877252b3c78801c06d2b9567073c"
+    },
+    {
+      "file": "assets/background_patterns_original/1b26c6fd9fd1923e719d61df3df8acc3.jpg",
+      "sha256": "f72227afb2f19cb3064f03b6dda0c4850598155cb4f499410ae26708b7c0b91b"
+    },
+    {
+      "file": "assets/background_patterns_original/1d3523022efb9d2eef18d353d5bd7eb7.jpg",
+      "sha256": "98fbf4fe45ec206cfec541defe2f2920e31c9444c207b669846a22701bb81c57"
+    },
+    {
+      "file": "assets/background_patterns_original/1e3fe48e16b5f9ea6c9d5b9a0b3d4028.jpg",
+      "sha256": "97efce9fa935c9245acdf3ff987412ad4bb9e42283e2d45dbd821488ea9b4b2c"
+    },
+    {
+      "file": "assets/background_patterns_original/2814cc84b6d3aca712c2b3d6838dce44.jpg",
+      "sha256": "cdf9e134cbf11fb52cf80036a0a88b9da38b1998d8492b454f9c37901a07af2d"
+    },
+    {
+      "file": "assets/background_patterns_original/28527693af3f967be32a2695938b674e.jpg",
+      "sha256": "c067761f53eb7e07dae89b543b802db5c7a6127d32ff7f27a73f4558fe19051d"
+    },
+    {
+      "file": "assets/background_patterns_original/2d58ed99dce9907ebdf47de243fb1a21.jpg",
+      "sha256": "57e120fcab7f099eef6c6bac180f69353186e754c6825128480a1c42d0b7e87b"
+    },
+    {
+      "file": "assets/background_patterns_original/2d77445cfc4f52eaba79ace067c6b0ea.jpg",
+      "sha256": "a8688ef57f648c5c40127aafae43acf3af4403f35051ec1866de3ba4d26ec8da"
+    },
+    {
+      "file": "assets/background_patterns_original/35cd2ea6ea039c129161faf923930f13.jpg",
+      "sha256": "3d77c39c54dfdee78d2d3b4377486f138e77bac4cae7e1bdb0781791e8df5c09"
+    },
+    {
+      "file": "assets/background_patterns_original/362673eea321b983107faef8d70cf3a3.jpg",
+      "sha256": "0feb8c0b8e94a382731240abeec39f5c98b507ecacdeff9a5f338990edec2723"
+    },
+    {
+      "file": "assets/background_patterns_original/373cd32164978508aa3eeeb0deca8e3a.jpg",
+      "sha256": "0d5e89acbdc88d82c376801a28a98ea7be3dfb2534740635a49c7f3fc7b02220"
+    },
+    {
+      "file": "assets/background_patterns_original/3ce374b0b40966cb9a96a7cc6e4c30a1.jpg",
+      "sha256": "97fec90232c0459a2e03d8fe0c9c7b404ed277d9b58db0cdb2503c3276da275e"
+    },
+    {
+      "file": "assets/background_patterns_original/3e298a3a9013964e82e567aca6d292cf.jpg",
+      "sha256": "1b8337be1667f0e84a16062c8ecdc2e321d9a5f6132312f01f15a9ef3a583810"
+    },
+    {
+      "file": "assets/background_patterns_original/47228d07c84471accc1115565a90e0dc.jpg",
+      "sha256": "d9d769517fab350798b43fccd3ddf6eb88c98d705052992330dcd9287f8bce68"
+    },
+    {
+      "file": "assets/background_patterns_original/502ca38f11741508b983858048cf9f06.jpg",
+      "sha256": "2bd1be45800c1302f31dc79b36a0de626f9fe36d065f09ed5344c66f86cb7abe"
+    },
+    {
+      "file": "assets/background_patterns_original/514034f75f3092ec81b1f363246798fd.jpg",
+      "sha256": "81ade2d86e166d67abf849a89f6c3d6ab41c88c8832dbf86e61b26b06f7eefb9"
+    },
+    {
+      "file": "assets/background_patterns_original/54e9dd5d4676d64fa466de8d8b30e73e.jpg",
+      "sha256": "9ff7df73405ddf54507baf61e2694bcc11a225846bb0f4eeabae67e944fd7211"
+    },
+    {
+      "file": "assets/background_patterns_original/56a0a55adc26bb0b46326c9dad17835b.jpg",
+      "sha256": "7d736177638af6b548f39cb1c72cce6f1d772b924effdf83991f5173bd456ee9"
+    },
+    {
+      "file": "assets/background_patterns_original/5968b16aa3355ea850aed7a1161aaf68.jpg",
+      "sha256": "d1ffdd34dd85c98b6cfa72d79b391889c87ae6e664f38edb6172988a49274cf0"
+    },
+    {
+      "file": "assets/background_patterns_original/66ba8dee656dcaee713b83a633eb15a7.jpg",
+      "sha256": "a8541279eabcb2f4bf34f4ae0252bd93e51fe9c184930405a269e40e58a9c696"
+    },
+    {
+      "file": "assets/background_patterns_original/78979901abef2d09b1d866cddff685c0.jpg",
+      "sha256": "d73ca92e0a3c2a8b1c2784cb7eec8d5ac5848d27f9129bb863471689722bb571"
+    },
+    {
+      "file": "assets/background_patterns_original/7c12f4e211889f04e205f0fb454c052a.jpg",
+      "sha256": "e0f15062bebe81b7c7ea63a158b4440bcc97757f589b9b13f084689e345b3f7f"
+    },
+    {
+      "file": "assets/background_patterns_original/7c8b9d01a6aaf7e93c831ada050bd706.jpg",
+      "sha256": "c870e8cd2a000a60edc2a00d67bcb00bffe1bf5c1816d30347da30177d05c948"
+    },
+    {
+      "file": "assets/background_patterns_original/7d06c3403be192d69dccf90fd66bc76a.jpg",
+      "sha256": "d3fb202fb646bb647ff7a96d20e1d3aa9b89b46f3818cb3b34a51bc2ced1e3f8"
+    },
+    {
+      "file": "assets/background_patterns_original/86714462be9039940923fd7f50abcc9d.jpg",
+      "sha256": "6770581667d97d152e3a1b45915a7f697f8539dfa359bef300faccb5aae0ce7e"
+    },
+    {
+      "file": "assets/background_patterns_original/8b07f808ed18b2fb57a182260514250f.jpg",
+      "sha256": "09d35dd23142e6c6258de1731315138bd3a9fb610decf4a8c634d755cfde391c"
+    },
+    {
+      "file": "assets/background_patterns_original/8e00e052c3011d622afae51735998927.jpg",
+      "sha256": "0006152cc083aa757217a39bbd0f9858ff2acc6404613c3f1ddc90f68587d67d"
+    },
+    {
+      "file": "assets/background_patterns_original/903119ca6ced47b7590d81a20caf37c4.jpg",
+      "sha256": "1db0b3f9b00eb853c50c269741cf8eda815c841f5ebe960d76638d1ea29395f1"
+    },
+    {
+      "file": "assets/background_patterns_original/9204de852188fc6761fe5b294f35d373.jpg",
+      "sha256": "88d4c098a27811679a2f36970fe61584d87779995255528f4856a7b0a7296af5"
+    },
+    {
+      "file": "assets/background_patterns_original/92430e30765c7941c4c681f8eafedddc.jpg",
+      "sha256": "bc078f6fbdc2ed118b406c0344ce70d2c119b69cd3e16432b7aa62c51504c35f"
+    },
+    {
+      "file": "assets/background_patterns_original/95ad35ca69a20555cfbb4866e0d132a1.jpg",
+      "sha256": "fea0c23789e51423b8b7baa8543c1ffcb67f4634e61714ce8e02f8e0f3c3b889"
+    },
+    {
+      "file": "assets/background_patterns_original/9f61d02dcd644a2af5ea36e933d525ab.jpg",
+      "sha256": "45c0c1598970540783c16cf2de7fd252e02766c12e777c5749e333cab2359ae4"
+    },
+    {
+      "file": "assets/background_patterns_original/a04a07c97d5829d830b81c3cc5db5f39.jpg",
+      "sha256": "9d802db4273c7164361dcfd027dd8b116b18985821892fd860a930f18f0ee68b"
+    },
+    {
+      "file": "assets/background_patterns_original/a2754c640a47a865b1461d1c2b398e67.jpg",
+      "sha256": "e94994bcef6220f11da45280cff88e8ce60072cf97651401a19dba2d0dacea0b"
+    },
+    {
+      "file": "assets/background_patterns_original/a987776b6e7d9a8d8ade9291ed9a5d45.jpg",
+      "sha256": "a1a4777a7e14025f72874869be0322a35b9db68e6c5a230c67d1621190e72c4f"
+    },
+    {
+      "file": "assets/background_patterns_original/aa75025226c8eb63ff49cdf324083d53.jpg",
+      "sha256": "c691ef0e56d14ae48ca1f7fd082433331d6e4c0f939365daca480322be42805f"
+    },
+    {
+      "file": "assets/background_patterns_original/b8a32aba88499c2f72e05a7505476b6e.jpg",
+      "sha256": "5213ebd7de170fd2730938a253d59f227fc65e245f54b3cc4808910dcac31d07"
+    },
+    {
+      "file": "assets/background_patterns_original/be385ae6efcd518526ee7bd899a835dc.jpg",
+      "sha256": "b1686e6c2d498473c1fa9ee09e219180a2c162fc3b407b3346ea5b955e23c049"
+    },
+    {
+      "file": "assets/background_patterns_original/c0b775ca0916d1b02f65280ab163f3cc.jpg",
+      "sha256": "addc64206b680dc507c2724554c6b927a99f922fc0b4684ba7a36702beb9f17e"
+    },
+    {
+      "file": "assets/background_patterns_original/c3eaeac499a28762ae011ecb51431834.jpg",
+      "sha256": "7ab5637036482916f8d4bd4a80d824fa40c783b07a27f30ef067ac79ea23069f"
+    },
+    {
+      "file": "assets/background_patterns_original/c4c21c22224db817c30385951c4dadb5.jpg",
+      "sha256": "827716599ac4fe46a97c6f827bfdfe12a83fa225b4a575b095d1bd37610f79b4"
+    },
+    {
+      "file": "assets/background_patterns_original/d3178c628d95dc3a5d8a8aff05ef5279.jpg",
+      "sha256": "5886656a6f9157481c544ff5210b38476bf508a4b4f04cf8eb9c0343d8b17e01"
+    },
+    {
+      "file": "assets/background_patterns_original/d3426c73c09f7830c64d37d378025d01.jpg",
+      "sha256": "111a46928a7a3d9a1b82d18a90e747e0dab75799fe7ebd45a804fbcb92743292"
+    },
+    {
+      "file": "assets/background_patterns_original/d36cec5d40cd09f86d7f24b2262b1729.jpg",
+      "sha256": "620a3660781256d113d8d9149536c821cb1b5cbfd6824f15a504391915ce66a6"
+    },
+    {
+      "file": "assets/background_patterns_original/d3c8d288dafda43470105abd71cd89e6.jpg",
+      "sha256": "85a09de9165a230348b7487d5cb197c188d663872d25a9995faf6d9efd0ee82e"
+    },
+    {
+      "file": "assets/background_patterns_original/d8951b15fd37243d2717f8701e94b62f.jpg",
+      "sha256": "0e6ff9ce500516519332920a63bc89c882f37802a8f2c3cc9a7bc4a3a86048d9"
+    },
+    {
+      "file": "assets/background_patterns_original/e05f0304b6ccb72b49325e6d4580611f.jpg",
+      "sha256": "92885a825096a785a9ce3c1264373c3eb427c60fa02756942cb257816315137f"
+    },
+    {
+      "file": "assets/background_patterns_original/e1151fe2abbad1afe121fe75c7d8e702.jpg",
+      "sha256": "05b4f167292490f261da7d2ae4408bfb1edf7ffbf8e06aa570a4f638df67223c"
+    },
+    {
+      "file": "assets/background_patterns_original/e77ad34afae3913679956c1e25405481.jpg",
+      "sha256": "01d75e7a3f9ac91463171ea91ce5684920955fcea83127e1edb7a68260c7f673"
+    },
+    {
+      "file": "assets/background_patterns_original/eb455001311dd304673b0adfe369e9f9.jpg",
+      "sha256": "969fbcb0e84e010b8590d00c7c544ed2e9b0a13864831396fbcfeadd80b3a7a5"
+    },
+    {
+      "file": "assets/background_patterns_original/f42cdbad7008d7a91dc538075ca709fe.jpg",
+      "sha256": "22bfb6fd60f7d3bb12eb5e3c30e00235807573ad79361db84be00ebe613a6a02"
+    },
+    {
+      "file": "assets/background_patterns_original/f842eade1aebd52a9a52ec8482736162.jpg",
+      "sha256": "f10e704be53db988fa295ce99fefe08c24b9636e229d322802872ace2c977883"
+    },
+    {
+      "file": "assets/background_patterns_original/fa0c318c02acef9413eae990d5ce3765.jpg",
+      "sha256": "61a576c1b8523bbe457acced23bc941343a395eab970d8b3e51d016d55559796"
+    }
+  ]
+}
