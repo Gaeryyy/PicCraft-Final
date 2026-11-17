@@ -1,0 +1,372 @@
+[
+  {
+    "id": "omega-face",
+    "label": "微笑颜文字",
+    "readable": true,
+    "source": "'ω'.jpg",
+    "file": "omega-face.json",
+    "threshold": 40,
+    "contours": 3,
+    "source_sha256": "8986f3a8bfc316fb5d9ce449f71408b68cac13aa47e9b7458cd0024d16a93d6b"
+  },
+  {
+    "id": "puzzled-face",
+    "label": "疑惑颜文字",
+    "readable": true,
+    "source": "( ╹ -╹)_.jpg",
+    "file": "puzzled-face.json",
+    "threshold": 10,
+    "contours": 7,
+    "source_sha256": "df2c6968879af1ef160fcc8a28aeff7d5ec55cd5d80b403ae472d06a0ed792b6"
+  },
+  {
+    "id": "triple-love",
+    "label": "爱意符号 333",
+    "readable": true,
+    "source": "_333_.jpg",
+    "file": "triple-love.json",
+    "threshold": 40,
+    "contours": 5,
+    "source_sha256": "397c23b7cdebc6d4149b9f58e7c11832097815cae3076ad8aafe7719d1145460"
+  },
+  {
+    "id": "happy-face",
+    "label": "开心颜文字",
+    "readable": true,
+    "source": "_ω_.jpg",
+    "file": "happy-face.json",
+    "threshold": 40,
+    "contours": 3,
+    "source_sha256": "211f8c687377d7eb4fdab6871357ec13aadf0bf2911cc245bf8718f1d495f0d7"
+  },
+  {
+    "id": "swan",
+    "label": "天鹅",
+    "readable": false,
+    "source": "bs original tattoo.jpg",
+    "file": "swan.json",
+    "threshold": 40,
+    "contours": 5,
+    "source_sha256": "ac125f170e163b8c9a2991d1581246688a6af8c9b640d65b530b24a529deef47"
+  },
+  {
+    "id": "cupid",
+    "label": "丘比特",
+    "readable": false,
+    "source": "cupid.jpg",
+    "file": "cupid.json",
+    "threshold": 40,
+    "contours": 9,
+    "source_sha256": "5cc452872861407c126424f336780b52ff5a30110bc9a2fe477c734a38776b05"
+  },
+  {
+    "id": "curious",
+    "label": "好奇表情",
+    "readable": true,
+    "source": "curious.jpg",
+    "file": "curious.json",
+    "threshold": 40,
+    "contours": 3,
+    "source_sha256": "b8eb967a60ddb6bf44eba6e986547d6c416433bda893d7f0ee50a8f715fef01b"
+  },
+  {
+    "id": "infinity-note",
+    "label": "无限音符",
+    "readable": false,
+    "source": "earphones.jpg",
+    "file": "infinity-note.json",
+    "threshold": 40,
+    "contours": 4,
+    "source_sha256": "df2f02bb4e33d876f2f51b2ec0414ea8bafa3dd4c93bf2335e60ebc8ecb943f4"
+  },
+  {
+    "id": "eat",
+    "label": "Eat 字样",
+    "readable": true,
+    "source": "eat.jpg",
+    "file": "eat.json",
+    "threshold": 40,
+    "contours": 5,
+    "source_sha256": "cf5c2009c75341ec981959ab8204b0960ee2d087eb8fd315bf1347bbc5a3dfbf"
+  },
+  {
+    "id": "eternal-notes",
+    "label": "永恒音符",
+    "readable": false,
+    "source": "eternal notes.jpg",
+    "file": "eternal-notes.json",
+    "threshold": 40,
+    "contours": 6,
+    "source_sha256": "9df47aae931c62ffb7bad354376bc79c37311f15ef133c1c2a895068910054d0"
+  },
+  {
+    "id": "flower-stamps",
+    "label": "双花邮票",
+    "readable": false,
+    "source": "flower stamp.jpg",
+    "file": "flower-stamps.json",
+    "threshold": 40,
+    "contours": 10,
+    "source_sha256": "320de011aace03577ed89cf9a22c1e7f3382d090bd9baacd183357756171624a"
+  },
+  {
+    "id": "heart-note-1",
+    "label": "爱心音符 1",
+    "readable": false,
+    "source": "heart note1.jpg",
+    "file": "heart-note-1.json",
+    "threshold": 18.75,
+    "contours": 9,
+    "source_sha256": "760aa2c8dab7b7dc012fa4e1b5784f2b4c2ebffa0cb02d8e273ca4c0c8b773c4"
+  },
+  {
+    "id": "heart-note-2",
+    "label": "爱心音符 2",
+    "readable": false,
+    "source": "heart note2.jpg",
+    "file": "heart-note-2.json",
+    "threshold": 40,
+    "contours": 6,
+    "source_sha256": "9316ac272f173b6833830ca2a5efc9b14e9a3f35fa6534f1ba01914e1b5bc98c"
+  },
+  {
+    "id": "heart-note-3",
+    "label": "爱心音符 3",
+    "readable": false,
+    "source": "heart note3.jpg",
+    "file": "heart-note-3.json",
+    "threshold": 40,
+    "contours": 4,
+    "source_sha256": "11895b0e3b6dac46202f16fe19d829efebc07514810d6911711f47510a09ebdd"
+  },
+  {
+    "id": "holy",
+    "label": "Holy 字样",
+    "readable": true,
+    "source": "holy.jpg",
+    "file": "holy.json",
+    "threshold": 40,
+    "contours": 5,
+    "source_sha256": "7f415fd12e2bf83567ac8f56abfff6bb3a44ac3cb3048212b6cd68fcfb870411"
+  },
+  {
+    "id": "heart-outline",
+    "label": "手绘爱心",
+    "readable": false,
+    "source": "icon _3.jpg",
+    "file": "heart-outline.json",
+    "threshold": 40,
+    "contours": 1,
+    "source_sha256": "b6c0e43e771aa141670d9f81c12391cea6e5807361b57a5fd96d8089b43f16cd"
+  },
+  {
+    "id": "kawaii",
+    "label": "Kawaii 字样",
+    "readable": true,
+    "source": "kawaii.jpg",
+    "file": "kawaii.json",
+    "threshold": 40,
+    "contours": 9,
+    "source_sha256": "9c67fb829f17d5a4a4975902dda475918aeb81c42dd617897ba54bb9d6833c1e"
+  },
+  {
+    "id": "love-symbol",
+    "label": "爱心符号 <3",
+    "readable": true,
+    "source": "kiss.jpg",
+    "file": "love-symbol.json",
+    "threshold": 40,
+    "contours": 2,
+    "source_sha256": "1e24fb87292a1295d9c9780d19625f0c9a61c219853267e3cd187a481719a957"
+  },
+  {
+    "id": "kitty",
+    "label": "像素小猫",
+    "readable": false,
+    "source": "Kitty.jpg",
+    "file": "kitty.json",
+    "threshold": 40,
+    "contours": 6,
+    "source_sha256": "c4c86b783f9f1362aa5c0551c0cb83342f8b2f31b6d008f825c0047848c50bb4"
+  },
+  {
+    "id": "love-notes",
+    "label": "Love 音符",
+    "readable": true,
+    "source": "love note.jpg",
+    "file": "love-notes.json",
+    "threshold": 40,
+    "contours": 7,
+    "source_sha256": "cd3e237498da5eab1be3f395dd3173df9dfd5b3e9104d882ece7c95cf35643b3"
+  },
+  {
+    "id": "kiss",
+    "label": "Kiss 字样",
+    "readable": true,
+    "source": "mirror kiss.jpg",
+    "file": "kiss.json",
+    "threshold": 40,
+    "contours": 6,
+    "source_sha256": "8d5addd4a1f6287e4eaf49fc1aa205f25b1f9302a21cbaf2dbe049f110100eb5"
+  },
+  {
+    "id": "bass-clef",
+    "label": "装饰低音谱号",
+    "readable": false,
+    "source": "music note1.jpg",
+    "file": "bass-clef.json",
+    "threshold": 40,
+    "contours": 48,
+    "source_sha256": "96b7870f4d9e5e18fd7dc47291900563effad4c9cdb396031c8a6efee412d7ff"
+  },
+  {
+    "id": "treble-clef",
+    "label": "装饰高音谱号",
+    "readable": false,
+    "source": "note1.jpg",
+    "file": "treble-clef.json",
+    "threshold": 40,
+    "contours": 105,
+    "source_sha256": "c005ed33d7c10012c44956bae62658d5962795d384df2ef50efad9d18dd4a46f"
+  },
+  {
+    "id": "oh",
+    "label": "OH! 字样",
+    "readable": true,
+    "source": "oh！.jpg",
+    "file": "oh.json",
+    "threshold": 40,
+    "contours": 5,
+    "source_sha256": "1ce320fd3906e73286b8d6e177af9ba84ed34f53d5eb29e4ffe08ec78e6ee441"
+  },
+  {
+    "id": "paw",
+    "label": "猫爪",
+    "readable": false,
+    "source": "paw.jpg",
+    "file": "paw.json",
+    "threshold": 14.5,
+    "contours": 11,
+    "source_sha256": "600fbf5da179cf677ae5dcccb5de15ed686d823337b3652503b2c6879278427e"
+  },
+  {
+    "id": "rabbit",
+    "label": "点阵兔子",
+    "readable": false,
+    "source": "rabbit.jpg",
+    "file": "rabbit.json",
+    "threshold": 40,
+    "contours": 354,
+    "source_sha256": "479783afdf7d2442bdaa748d9fe00e5364e40e345f2531d32e9c30aaa34377d2"
+  },
+  {
+    "id": "drop-outline",
+    "label": "空心水滴",
+    "readable": false,
+    "source": "rain drop.jpg",
+    "file": "drop-outline.json",
+    "threshold": 40,
+    "contours": 2,
+    "source_sha256": "bad9becda33756a574d71966a15bc13eeab6c0edc6768d0ba47f008d11832857"
+  },
+  {
+    "id": "smile",
+    "label": "Smile 字样",
+    "readable": true,
+    "source": "smile.jpg",
+    "file": "smile.json",
+    "threshold": 40,
+    "contours": 7,
+    "source_sha256": "208832d6ed0a13827af79a9551fee266a956b8df21755b872ebf838726086ee0"
+  },
+  {
+    "id": "star-notes",
+    "label": "音符星星",
+    "readable": false,
+    "source": "star of notes.jpg",
+    "file": "star-notes.json",
+    "threshold": 40,
+    "contours": 5,
+    "source_sha256": "bca6674427a2b9b86f7e6f23c33cef41c5f0d0de25b4722fbfa75c594381201c"
+  },
+  {
+    "id": "tired",
+    "label": "Tired 字样",
+    "readable": true,
+    "source": "tried.jpg",
+    "file": "tired.json",
+    "threshold": 40,
+    "contours": 8,
+    "source_sha256": "e38fafb8af62d916f65d8204b321cebcb20ea62f5b983fda0309d881d9ae4c04"
+  },
+  {
+    "id": "twin-hearts",
+    "label": "双爱心",
+    "readable": false,
+    "source": "twin heart.jpg",
+    "file": "twin-hearts.json",
+    "threshold": 21.5,
+    "contours": 4,
+    "source_sha256": "7b4586a96a9aabe573406dc8ef2188d964c9c262d62941dc0cfe340f9c5c5280"
+  },
+  {
+    "id": "ugh",
+    "label": "UGH 字样",
+    "readable": true,
+    "source": "ugh.jpg",
+    "file": "ugh.json",
+    "threshold": 40,
+    "contours": 3,
+    "source_sha256": "ba63e62716eb4f38281ec9683775c92d33c7a8e3ee634400aba1fcf10828a127"
+  },
+  {
+    "id": "swirl",
+    "label": "旋涡",
+    "readable": false,
+    "source": "whirlpool.jpg",
+    "file": "swirl.json",
+    "threshold": 40,
+    "contours": 2,
+    "source_sha256": "ed493be5d5e5ac5fe49d4e26ccfd360aba44813668b45b9743293e70136a930a"
+  },
+  {
+    "id": "who",
+    "label": "WHO? 字样",
+    "readable": true,
+    "source": "wh？.jpg",
+    "file": "who.json",
+    "threshold": 40,
+    "contours": 4,
+    "source_sha256": "bd96c37b17d72e7145738d83f8be8beb478a6d6d2c8c41f57ba3906158ccb7ed"
+  },
+  {
+    "id": "wing",
+    "label": "小翅膀",
+    "readable": false,
+    "source": "wing.jpg",
+    "file": "wing.json",
+    "threshold": 10,
+    "contours": 18,
+    "source_sha256": "141b6e6ad97e2613541041043c635a37e3872a764def655d3d9c817d7b3bc721"
+  },
+  {
+    "id": "surprised-face",
+    "label": "惊讶颜文字",
+    "readable": true,
+    "source": "Wtff.jpg",
+    "file": "surprised-face.json",
+    "threshold": 40,
+    "contours": 5,
+    "source_sha256": "1ea62ccf2c2489b84f7ef16cedcc451d464f868ae36d942c249ba176c1927c38"
+  },
+  {
+    "id": "love-character",
+    "label": "繁体爱字",
+    "readable": true,
+    "source": "爱.jpg",
+    "file": "love-character.json",
+    "threshold": 40,
+    "contours": 6,
+    "source_sha256": "c67fe51b2d4b3e43a3b200bc42905e4ca67a2144d9bca4ea6cdea6518eddbde5"
+  }
+]
