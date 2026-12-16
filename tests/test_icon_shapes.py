@@ -85,7 +85,7 @@ class ImportedIconTests(unittest.TestCase):
                 self.assertFalse(exported.isNull())
         finally:
             editor.timer.stop()
-            editor.close()
+            editor.discard_and_close()
 
 
 if __name__ == "__main__":

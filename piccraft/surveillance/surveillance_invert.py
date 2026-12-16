@@ -163,10 +163,19 @@ def adapted_tint(image, seed=7, previous=None):
     return rng.choice(pool) if pool else "#d8d2c8"
 
 
-def _background_layer(image, settings):
+def has_subject(mask):
+    """全黑蒙版（例如手动擦空后）也表示没有主体，忽略每行的对齐填充字节。"""
+    if mask is None or mask.isNull():
+        return False
+    gray = mask.convertToFormat(QImage.Format.Format_Grayscale8)
+    rows = np.frombuffer(gray.constBits(), np.uint8).reshape(gray.height(), gray.bytesPerLine())
+    return bool(rows[:, :gray.width()].any())
+
+
+def _background_layer(image, settings, mask):
     width, height = image.width(), image.height()
     blur = max(0, min(100, int(settings.get("bg_blur", 0))))
-    if blur:
+    if blur and mask is not None:
         # 缩小再放大近似高斯模糊，避免每次重绘做逐像素卷积。
         factor = 1+blur/100*24
         layer = image.scaled(max(1, round(width/factor)), max(1, round(height/factor)),
@@ -174,6 +183,13 @@ def _background_layer(image, settings):
                              Qt.TransformationMode.SmoothTransformation)
         layer = layer.scaled(width, height, Qt.AspectRatioMode.IgnoreAspectRatio,
                              Qt.TransformationMode.SmoothTransformation)
+        if not settings.get("subject_base", True):
+            # 符号之间透出的主体保持清晰，只有蒙版以外使用模糊图。
+            subject = QImage(image)
+            subject.setAlphaChannel(mask)
+            painter = QPainter(layer)
+            painter.drawImage(0, 0, subject)
+            painter.end()
     else:
         layer = image.copy()
     mode = settings.get("bg_color", "原色")
@@ -281,22 +297,24 @@ def _noise_image():
 
 
 def apply_invert_effect(image, settings, mask=None):
-    """合成反选画面：背景模糊/变色 + 主体剪影与符号。蒙版缺失时只处理背景。"""
+    """有有效主体选区后才启用背景模糊，背景配色和颗粒仍可独立调整。"""
     mask = mask if mask is not None else settings.get("subject_mask")
+    if not has_subject(mask):
+        mask = None
     width, height = image.width(), image.height()
     output = QImage(width, height, QImage.Format.Format_ARGB32)
     output.fill(Qt.GlobalColor.transparent)
     painter = QPainter(output)
     painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-    painter.drawImage(0, 0, _background_layer(image, settings))
+    painter.drawImage(0, 0, _background_layer(image, settings, mask))
     if settings.get("bg_grain", True):
         painter.fillRect(QRectF(0, 0, width, height), QBrush(_noise_image()))
     if settings.get("bg_mask", False):
         painter.fillRect(QRectF(0, 0, width, height), QColor(10, 14, 20, 66))
-    if settings.get("subject_base", True) and mask is not None and not mask.isNull():
+    if settings.get("subject_base", True) and mask is not None:
         base = QColor(settings.get("subject_base_color", SUBJECT_BASE_COLOR))
         painter.drawImage(0, 0, _mask_solid_layer(mask, width, height, base))
-    if mask is not None and not mask.isNull():
+    if mask is not None:
         # 符号不能溢出已修正的主体选区，否则擦除的背景仍可能被大方块盖住。
         symbols=QImage(width,height,QImage.Format.Format_ARGB32_Premultiplied)
         symbols.fill(Qt.GlobalColor.transparent)

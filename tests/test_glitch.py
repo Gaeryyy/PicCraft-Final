@@ -166,7 +166,7 @@ class EditorTests(unittest.TestCase):
             exported = editor.image_for_export()
             self.assertEqual((exported.width(), exported.height()), (640, 480))
         finally:
-            editor.close()
+            editor.discard_and_close()
             editor.deleteLater()
 
     def test_face_protection_toggle_updates_state(self):
@@ -178,7 +178,7 @@ class EditorTests(unittest.TestCase):
             editor.face_check.setChecked(False)
             self.assertFalse(editor.settings["protect_face"])
         finally:
-            editor.close()
+            editor.discard_and_close()
             editor.deleteLater()
 
     def test_preset_switch_updates_parameters(self):
@@ -190,7 +190,7 @@ class EditorTests(unittest.TestCase):
             self.assertEqual(editor.settings["streak"], 85)
             self.assertFalse(editor.block_slider.isEnabled())
         finally:
-            editor.close()
+            editor.discard_and_close()
             editor.deleteLater()
 
 

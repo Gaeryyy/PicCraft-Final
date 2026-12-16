@@ -1,4 +1,4 @@
-"""独立编辑窗口；当前只提供界面，图像处理算法后续接入。"""
+"""各模式共用的图片预览、关闭确认与导出流程。"""
 
 import os
 import re
@@ -11,8 +11,21 @@ from PySide6.QtWidgets import (
     QMessageBox, QPushButton, QSlider, QVBoxLayout, QWidget,
 )
 
+from piccraft.common.comparison import PreviewComparison
+
 
 PARAMETER_COUNTS = (3, 3, 4, 3, 5)
+
+
+def discard_dialog(parent, title, question, detail):
+    """关闭确认默认保留编辑，Esc 和窗口关闭按钮等同于 No。"""
+    box = QMessageBox(QMessageBox.Icon.Question, title, question,
+                      QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, parent)
+    box.setInformativeText(detail)
+    box.setDefaultButton(QMessageBox.StandardButton.No)
+    box.setEscapeButton(QMessageBox.StandardButton.No)
+    box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+    return box
 
 
 class ImagePreview(QWidget):
@@ -25,6 +38,7 @@ class ImagePreview(QWidget):
     def __init__(self, image, parent=None):
         super().__init__(parent)
         self.image = image
+        self.comparison = None
         self.setMinimumSize(260, 220)
         self.zoom = 1.
         self.pan = QPointF()
@@ -88,6 +102,8 @@ class ImagePreview(QWidget):
         self.update()
 
     def set_tool(self, tool="pan", allowed=None):
+        if tool != "pan" and self.comparison:
+            self.comparison.split_button.setChecked(False)
         self.tool = tool
         self.allowed_rect = allowed
         self._press = self._rubber = None
@@ -103,7 +119,16 @@ class ImagePreview(QWidget):
         painter.fillRect(self.rect(), QColor("#eef0f3"))
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         painter.setClipRect(self.viewport_rect())
-        painter.drawImage(self.image_rect(),self.image)
+        if self.comparison and self.comparison.active:
+            self.comparison.paint(painter)
+            return
+        painter.drawImage(self.image_rect(), self.effect_image())
+        self.paint_overlays(painter)
+
+    def effect_image(self):
+        return self.image
+
+    def paint_overlays(self, painter):
         painter.setPen(QPen(QColor("#356fce"),1.5,Qt.PenStyle.DashLine))
         for rect in self.regions:
             painter.drawRect(self.to_widget_rect(rect))
@@ -164,6 +189,8 @@ class ImagePreview(QWidget):
 
 class EditorWindow(QMainWindow):
     editingDiscarded = Signal()
+    preview_class = ImagePreview
+    upscale_preview = False
 
     def __init__(self, image, image_path, mode_index, mode_name, parent=None):
         super().__init__(parent, Qt.WindowType.Window)
@@ -172,8 +199,12 @@ class EditorWindow(QMainWindow):
         self.mode_index = mode_index
         self.source_cache_key = image.cacheKey()
         self._back_dialog = None
-        # 后续模板算法生成结果后，将结果交给 preview 与导出流程。
-        self.result_image = image.copy()
+        self._discard_confirmed = False
+        self.preview_source = image
+        if self.upscale_preview or max(image.width(), image.height()) > 1000:
+            self.preview_source = image.scaled(1000, 1000, Qt.AspectRatioMode.KeepAspectRatio,
+                                               Qt.TransformationMode.SmoothTransformation)
+        self.result_image = QImage(image)
         self.parameter_values = {}
         self.setWindowTitle(f"{mode_name} · 自动视觉设计")
         self.resize(1060, 780)
@@ -195,6 +226,12 @@ class EditorWindow(QMainWindow):
         title.setObjectName("title")
         header.addWidget(title)
         header.addStretch()
+        self.preview = self.preview_class(self.preview_source)
+        self.comparison = PreviewComparison(self, self.preview, self.preview_source)
+        self.preview.comparison = self.comparison
+        header.addWidget(self.comparison.hold_button)
+        header.addWidget(self.comparison.split_button)
+        header.addSpacing(8)
         export_button = QPushButton("导出图片")
         self.export_button = export_button
         export_button.setObjectName("primary")
@@ -207,7 +244,6 @@ class EditorWindow(QMainWindow):
         self.note = note
         note.setObjectName("muted")
         layout.addWidget(note)
-        self.preview = ImagePreview(self.result_image)
         layout.addWidget(self.preview, 1)
 
         panel = QFrame()
@@ -247,35 +283,59 @@ class EditorWindow(QMainWindow):
         self.statusBar().showMessage(f"{self.image_path.name}  ·  {image.width()} × {image.height()}")
 
     def return_home(self):
-        home = self.parentWidget()
-        if home is None or self._back_dialog is not None:
+        if self._discard_confirmed or self._back_dialog is not None:
             return
-        box = QMessageBox(QMessageBox.Icon.Question,"返回主页面",
-                          "是否放弃当前编辑效果？",
-                          QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,self)
-        box.setInformativeText("选择 Yes 将放弃当前编辑并返回主页面，已导入的照片仍会保留。")
-        box.setDefaultButton(QMessageBox.StandardButton.No)
-        box.setEscapeButton(QMessageBox.StandardButton.No)
-        box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        home = self.parentWidget()
+        box = discard_dialog(
+            self, "返回主页面" if home else "关闭编辑器", "是否放弃当前编辑效果？",
+            "选择 Yes 将放弃当前编辑并返回主页面，已导入的照片仍会保留。"
+            if home else "选择 Yes 将放弃当前编辑并关闭窗口。",
+        )
         self._back_dialog = box
         self.back_button.setEnabled(False)
+
         def finish(answer):
             self._back_dialog = None
-            self.back_button.setEnabled(True)
+            self.back_button.setEnabled(home is not None)
             if answer != QMessageBox.StandardButton.Yes:
                 return
-            if hasattr(self,"cancel_operation"):
-                self.cancel_operation()
-            self.editingDiscarded.emit()
-            if home.isMinimized():
-                home.showNormal()
-            else:
-                home.show()
-            home.raise_()
-            home.activateWindow()
-            self.close()
+            if home is not None:
+                if home.isMinimized():
+                    home.showNormal()
+                else:
+                    home.show()
+                home.raise_()
+                home.activateWindow()
+            self.discard_and_close()
+
         box.finished.connect(finish)
         box.open()
+
+    def discard_and_close(self):
+        """单个窗口或主页已确认放弃，后台任务完成后重试关闭也无需再询问。"""
+        if self._discard_confirmed:
+            return
+        self._discard_confirmed = True
+        if self._back_dialog is not None:
+            self._back_dialog.reject()
+        if hasattr(self, "cancel_operation"):
+            self.cancel_operation()
+        self.close()
+
+    def _prepare_close(self):
+        """确认后才释放模式资源。若需异步等待，返回 False 并在完成后调用 close。"""
+        return True
+
+    def closeEvent(self, event):
+        if not self._discard_confirmed:
+            event.ignore()
+            self.return_home()
+            return
+        if not self._prepare_close():
+            event.ignore()
+            return
+        super().closeEvent(event)
+        self.editingDiscarded.emit()
 
     def update_parameter(self, key, label, value):
         self.parameter_values[key] = value
@@ -308,7 +368,10 @@ class EditorWindow(QMainWindow):
             return
         try:
             image = self.image_for_export()
-        except (ValueError, MemoryError) as error:
+        except MemoryError:
+            QMessageBox.warning(self, "导出失败", "内存不足，未能生成原尺寸图片。请释放内存后重试。")
+            return
+        except ValueError as error:
             QMessageBox.warning(self, "导出失败", str(error))
             return
         self.save_export_image(image,destination)

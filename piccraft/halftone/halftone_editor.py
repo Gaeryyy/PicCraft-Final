@@ -185,8 +185,6 @@ class HalftoneEditor(EditorWindow):
     def __init__(self,image,image_path,mode_index,mode_name,parent=None):
         super().__init__(image,image_path,mode_index,mode_name,parent)
         self.source_image=image.copy()
-        self.preview_source=image.scaled(1000,1000,Qt.AspectRatioMode.KeepAspectRatio,
-                                        Qt.TransformationMode.SmoothTransformation) if max(image.width(),image.height())>1000 else image
         self.preview_url=image_data_url(self.preview_source);self.original_url=None
         self.photo_palette=image_palette(self.preview_source)
         self.revision=0;self.preview_revision=-1;self.exporting=False
@@ -302,5 +300,7 @@ class HalftoneEditor(EditorWindow):
         self.renderer.submit('original',self.original_url,self.source_image.width(),self.source_image.height(),
                              self.uniforms(),complete,shader=shader,reference_width=self.preview_source.width())
 
-    def closeEvent(self,event):
-        self.timer.stop();self.renderer.shutdown();super().closeEvent(event)
+    def _prepare_close(self):
+        self.timer.stop()
+        self.renderer.shutdown()
+        return True

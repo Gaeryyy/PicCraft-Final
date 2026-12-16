@@ -38,8 +38,6 @@ class HollowEditor(EditorWindow):
     def __init__(self, image, image_path, mode_index, mode_name, parent=None):
         super().__init__(image, image_path, mode_index, mode_name, parent)
         self.source_image = image.copy()
-        self.preview_source = image.scaled(1000, 1000, Qt.AspectRatioMode.KeepAspectRatio,
-                                           Qt.TransformationMode.SmoothTransformation) if max(image.width(), image.height()) > 1000 else image
         self.recommended_colors = harmonious_colors(self.preview_source)
         self.settings = HollowSettings(seed=secrets.randbits(32),
                                        color=choose_recommended_color(self.recommended_colors))
@@ -333,6 +331,10 @@ class HollowEditor(EditorWindow):
             self.cancel_operation()
         self.settings = replace(self.settings, **values)
         self.update_control_visibility()
+        if self.settings.manual and {"shape", "text", "font_family"}.intersection(values):
+            self.timer.stop()
+            self.render_preview()
+            return
         self.timer.start()
 
     def visible_rects(self):
@@ -444,8 +446,7 @@ class HollowEditor(EditorWindow):
                     self.statusBar().showMessage("所选区域与现有图案重叠，请重新框选，或将“允许图案重叠”设为“是”。")
                     return
             self.remember_manual_edit()
-            manual = ManualCutout(f"manual:{secrets.token_hex(6)}",self.relative_rect(rectangle,photo),
-                                  self.settings.shape,self.settings.text,self.settings.font_family)
+            manual = ManualCutout(f"manual:{secrets.token_hex(6)}",self.relative_rect(rectangle,photo))
             self.change_setting(manual=self.settings.manual+(manual,))
             self.cancel_operation()
             self.statusBar().showMessage("已添加一对图案，可点击“撤销增删”撤销。")
@@ -624,6 +625,7 @@ class HollowEditor(EditorWindow):
         if self.preview.image.size() != self.result_image.size():
             self.preview.fit_view()
         self.preview.image = self.result_image
+        self.comparison.photo_rect = self.visible_rects()[0]
         self.refresh_region_overlays()
         self.preview.update()
         size, _, _ = canvas_geometry(self.source_image.width(), self.source_image.height(), self.settings)

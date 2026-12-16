@@ -24,7 +24,7 @@ class BackgroundSliderTests(unittest.TestCase):
         self.editor.timer.stop()
 
     def tearDown(self):
-        self.editor.close();self.editor.deleteLater();APP.processEvents()
+        self.editor.discard_and_close();self.editor.deleteLater();APP.processEvents()
 
     def handle(self):
         option=QStyleOptionSlider();self.slider.initStyleOption(option)

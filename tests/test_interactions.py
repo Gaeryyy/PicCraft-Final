@@ -84,7 +84,7 @@ class InteractionTests(unittest.TestCase):
             self.assertIsNone(editor._interaction)
             self.assertEqual(editor.settings.source_region,(0.,0.,.5,.5))
         finally:
-            editor.timer.stop();editor.close()
+            editor.timer.stop();editor.discard_and_close()
 
     def test_manual_add_delete_undo_and_export(self):
         editor = HollowEditor(self.image,"sample.png",0,"镂空拼接")
@@ -113,7 +113,7 @@ class InteractionTests(unittest.TestCase):
             editor.undo_manual()
             self.assertFalse(editor.settings.manual)
         finally:
-            editor.timer.stop();editor.close()
+            editor.timer.stop();editor.discard_and_close()
 
     def test_unlock_suppresses_all_crop_dialogs(self):
         editor = HollowEditor(self.image,"sample.png",0,"镂空拼接")
@@ -127,7 +127,7 @@ class InteractionTests(unittest.TestCase):
             self.assertIsNone(editor._ratio_dialog)
             self.assertEqual(editor.settings.ratio,60)
         finally:
-            editor.timer.stop();editor.close()
+            editor.timer.stop();editor.discard_and_close()
 
     def test_actual_mouse_selection_pan_and_zoom_coordinates(self):
         preview = ImagePreview(self.image)
@@ -228,7 +228,7 @@ class InteractionTests(unittest.TestCase):
             self.assertFalse(editor.settings.hidden_fragments)
             self.assertFalse(editor.scene[0].destination.isEmpty())
         finally:
-            editor.timer.stop();editor.close()
+            editor.timer.stop();editor.discard_and_close()
 
     def test_no_overlap_on_both_sides_and_crowded_region(self):
         for placement in ("对称镂空","随机散落"):
@@ -261,7 +261,7 @@ class InteractionTests(unittest.TestCase):
                 self.assertGreater(bar.value(),0)
                 self.assertEqual(editor.settings,before)
         finally:
-            editor.timer.stop();editor.close()
+            editor.timer.stop();editor.discard_and_close()
 
     def test_open_shape_list_scrolls_without_moving_parameters(self):
         editor = HollowEditor(self.image,"sample.png",0,"镂空拼接")
@@ -290,7 +290,7 @@ class InteractionTests(unittest.TestCase):
             self.assertEqual(editor.settings,before)
             combo.hidePopup()
         finally:
-            editor.timer.stop();editor.close()
+            editor.timer.stop();editor.discard_and_close()
 
 
 if __name__ == "__main__":

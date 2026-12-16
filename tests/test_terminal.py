@@ -96,7 +96,7 @@ class EditorTests(unittest.TestCase):
             self.assertEqual((editor.image_for_export().width(),
                               editor.image_for_export().height()), (480, 320))
         finally:
-            editor.close()
+            editor.discard_and_close()
             editor.deleteLater()
 
 

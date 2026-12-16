@@ -1,6 +1,6 @@
 """镂空拼接算法：同一形状裁切原图、填色，并搬移对应碎片。"""
 
-from dataclasses import dataclass, replace
+from dataclasses import InitVar, dataclass, replace
 import math
 import random
 
@@ -13,9 +13,10 @@ from piccraft.hollow.icon_shapes import PREFIX, asset_path, is_readable_shape
 class ManualCutout:
     key: str
     rect: tuple
-    shape: str
-    text: str = "LOVE"
-    font_family: str = "Microsoft YaHei"
+    # 兼容旧的构造参数，但不把添加时的样式写入选区或撤销历史。
+    shape: InitVar[str | None] = None
+    text: InitVar[str | None] = None
+    font_family: InitVar[str | None] = None
 
 
 @dataclass(frozen=True)

@@ -89,9 +89,6 @@ class OutlineEditor(EditorWindow):
         super().__init__(image, image_path, mode_index, mode_name, parent)
         self.source_image = image.copy()
         self._closing = False
-        self.preview_source = image.scaled(1000, 1000, Qt.AspectRatioMode.KeepAspectRatio,
-                                           Qt.TransformationMode.SmoothTransformation) \
-            if max(image.width(), image.height()) > 1000 else image
         self.recommended_colors = harmonious_colors(self.preview_source)
         self.settings = OutlineSettings(
             seed=secrets.randbits(32),
@@ -374,13 +371,12 @@ class OutlineEditor(EditorWindow):
         self.region_hint.setText(message)
 
     def image_for_export(self):
-        # 在原始分辨率上用同一掩码与随机结构渲染。
-        try:
-            structure = build_structure(self.source_image, self.settings, mask=self._full_mask_rows())
-        except (ValueError, MemoryError) as error:
-            self.statusBar().showMessage(str(error))
-            return self.result_image
-        return render_outline(self.source_image, self.settings, structure)
+        # 失败交给公共导出流程提示，不能把缩略预览当成成品。
+        structure = build_structure(self.source_image, self.settings, mask=self._full_mask_rows())
+        image = render_outline(self.source_image, self.settings, structure)
+        if image.isNull() or image.size() != self.source_image.size():
+            raise ValueError("无法生成原尺寸拼贴图片，请重试。")
+        return image
 
     # ---- 颜色 ---- #
 
@@ -484,7 +480,7 @@ class OutlineEditor(EditorWindow):
         self.note.setText(self.base_note)
         self.preview.update()
 
-    def closeEvent(self, event):
+    def _prepare_close(self):
         self._closing = True
         self.timer.stop()
-        super().closeEvent(event)
+        return True

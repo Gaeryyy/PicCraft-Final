@@ -79,11 +79,9 @@ class GlitchPreview(ImagePreview):
             painter.setPen(QColor("#ffffff"))
             painter.drawText(chip, Qt.AlignmentFlag.AlignCenter, str(index))
 
-    def paintEvent(self, event):
-        super().paintEvent(event)
-        painter = QPainter(self)
+    def paint_overlays(self, painter):
+        super().paint_overlays(painter)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setClipRect(self.viewport_rect())
         target = self.image_rect()
         if not self.selection_enabled:
             return
@@ -150,23 +148,21 @@ class GlitchPreview(ImagePreview):
 
 
 class GlitchEditor(EditorWindow):
+    preview_class = GlitchPreview
+    upscale_preview = True
+
     def __init__(self, image, image_path, mode_index, mode_name, parent=None):
         super().__init__(image, image_path, mode_index, mode_name, parent)
         self.source_image = image.copy()
-        self.preview_base = image.scaled(1000, 1000, Qt.AspectRatioMode.KeepAspectRatio,
-                                         Qt.TransformationMode.SmoothTransformation)
+        self.preview_base = self.preview_source
         self._sky_coverage = sky_coverage(self.preview_base)
         self.settings = defaults()
         self.terminal_settings = terminal_defaults()
         self.style = "glitch"
         self._face_rects = None
         self._face_error = None
-        self.glitch_preview = GlitchPreview(self.preview_base)
+        self.glitch_preview = self.preview
         layout = self.centralWidget().layout()
-        layout.replaceWidget(self.preview, self.glitch_preview)
-        self.preview.hide()
-        self.preview.deleteLater()
-        self.preview = self.glitch_preview
         self.note.setWordWrap(True)
         self._build_controls(layout)
         self.glitch_preview.selectionChanged.connect(self.selection_changed)
@@ -343,6 +339,7 @@ class GlitchEditor(EditorWindow):
         self.datamosh_panel.layout().activate();self.datamosh_panel.updateGeometry()
 
     def begin_selection(self):
+        self.comparison.split_button.setChecked(False)
         self.mode_combo.setCurrentIndex(self.mode_combo.findData("manual"))
         self.glitch_preview.setCursor(Qt.CursorShape.CrossCursor)
         self.glitch_preview.setFocus()

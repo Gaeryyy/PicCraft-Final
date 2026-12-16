@@ -12,7 +12,7 @@ from PySide6.QtCore import QRectF,Qt
 from PySide6.QtGui import QColor,QImage,QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication,QFileDialog,QMessageBox
-from piccraft.surveillance.surveillance import MonitorBox
+from piccraft.surveillance.surveillance import MonitorBox, magnifier_placements
 
 
 def main():
@@ -32,11 +32,16 @@ def main():
                     deadline=time.monotonic()+30
                     while editor._detection_worker is not None and time.monotonic()<deadline:QTest.qWait(30)
                     assert editor._detection_worker is None and '不可用' not in editor.note.text()
-                    box=MonitorBox(.2,.2,.3,.4)
+                    box=MonitorBox(.2,.2,.42,.28)
                     editor.monitor_preview.boxes.append(box);editor.monitor_preview.selected_id=box.id
                     editor.sync_box_list()
                     editor.label_edit.setPlainText('OBJECT\n100% HUMAN')
                     assert box.label=='OBJECT\n100% HUMAN'
+                    for source in (editor.monitor_preview.image, image):
+                        areas = magnifier_placements(source.width(), source.height(),
+                                                     editor.monitor_preview.boxes, editor.settings)
+                        inset = next(area for target, area in areas if target is box)
+                        assert abs(inset.width()/inset.height() - 2) < 1e-6
                     editor.invert_check.setChecked(True)
                     editor.monitor_preview.subject_rects.append(QRectF(.28,.15,.45,.72))
                     editor.subject_box_changed();editor.extract_button.click()
@@ -72,6 +77,17 @@ def main():
                     while editor._np_full is None and time.monotonic()<deadline:QTest.qWait(50)
                     assert editor._np_full is not None,'本地分割模型未返回结果'
                     assert editor._np_full.shape==(480,640)
+                    automatic_preview = editor.result_image.copy()
+                    automatic_export = editor.image_for_export()
+                    editor.begin_region()
+                    editor.accept_rectangle(QRectF(0, 0, 320, 480))
+                    editor.render_preview()
+                    assert editor.result_image != automatic_preview
+                    assert editor.image_for_export() != automatic_export
+                    editor.auto_region_button.click()
+                    editor.render_preview()
+                    assert editor.result_image == automatic_preview
+                    assert editor.image_for_export() == automatic_export
                     editor.pattern_picker.set_selection(names[:3]);editor.change_patterns()
                     editor.change_setting(region=(.25,.25,.5,.5))
                     editor.render_preview()
@@ -94,12 +110,18 @@ def main():
                     if index==3:
                         editor.style_combo.setCurrentIndex(style)
                         editor.render_preview()
+                    reference = editor.image_for_export().convertToFormat(QImage.Format.Format_RGBA8888)
+                    editor.comparison.split_button.click()
+                    app.processEvents()
                     for suffix in ('png','jpg'):
                         path=Path(folder)/f'{index}-{style}.{suffix}'
                         with patch.object(QFileDialog,'getSaveFileName',return_value=(str(path),'')):
                             editor.export_image()
                         result=QImage(str(path))
                         assert result.size()==image.size() and result!=image
+                        if suffix == 'png':
+                            assert result.convertToFormat(QImage.Format.Format_RGBA8888) == reference, '分屏改变了导出像素'
+                    editor.comparison.split_button.click()
                 QTest.qWait(100)
                 if index==4:
                     assert editor.terminal_panel.height()>=editor.terminal_panel.minimumSizeHint().height()

@@ -7,6 +7,7 @@ from PySide6.QtCore import QRectF
 from PySide6.QtGui import QColor,QImage
 from PySide6.QtWidgets import QApplication
 from piccraft.hollow.hollow_editor import HollowEditor
+from piccraft.hollow.hollow import render_hollow
 from piccraft.hollow.icon_shapes import asset_names,is_readable_shape
 
 APP=QApplication.instance() or QApplication([])
@@ -19,7 +20,33 @@ class HollowPanelTests(unittest.TestCase):
         self.editor.show();APP.processEvents()
 
     def tearDown(self):
-        self.editor.timer.stop();self.editor.close();self.editor.deleteLater();APP.processEvents()
+        self.editor.timer.stop();self.editor.discard_and_close();self.editor.deleteLater();APP.processEvents()
+
+    def test_manual_pair_updates_on_shape_switch_and_after_undo(self):
+        e = self.editor
+        e.change_setting(count=0)
+        e.shape_combo.setCurrentText("圆点")
+        e.begin_add()
+        e.accept_rectangle(QRectF(50, 50, 100, 80))
+        e.render_preview()
+        first, = e.scene
+        rect = e.settings.manual[0].rect
+        e.shape_combo.setCurrentText("星星")
+        star, = e.scene
+        self.assertEqual(first.key, star.key)
+        self.assertNotEqual(first.source, star.source)
+        self.assertNotEqual(first.destination, star.destination)
+        self.assertEqual(rect, e.settings.manual[0].rect)
+        self.assertEqual(e.preview.image, render_hollow(e.preview_source, e.settings))
+        e.begin_add()
+        e.accept_rectangle(QRectF(190, 60, 90, 70))
+        e.shape_combo.setCurrentText(asset_names()[0])
+        e.undo_manual()
+        e.render_preview()
+        restored, = e.scene
+        self.assertEqual(first.key, restored.key)
+        self.assertNotEqual(star.source, restored.source)
+        self.assertEqual(e.preview.image, render_hollow(e.preview_source, e.settings))
 
     def test_contextual_controls_preserve_settings(self):
         e=self.editor

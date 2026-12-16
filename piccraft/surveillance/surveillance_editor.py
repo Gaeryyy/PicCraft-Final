@@ -1,14 +1,16 @@
 """数码监控模式的独立编辑器，支持创建和编辑监控框。"""
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, QSizeF, Signal, QThread, QTimer, Slot
-from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QImage, QPen
 from PySide6.QtWidgets import (QColorDialog, QComboBox, QFontComboBox, QFrame, QGridLayout,
     QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton, QScrollArea, QSlider,
     QSpinBox, QCheckBox, QWidget, QVBoxLayout, QGroupBox, QToolButton, QLayout, QDialog)
 
 from piccraft.common.editor import EditorWindow, ImagePreview
-from piccraft.surveillance.surveillance import MonitorBox, magnifier_placements, render_surveillance
-from piccraft.surveillance.surveillance_invert import BACKGROUND_COLORS, SYMBOL_STYLES, adapted_tint
+from piccraft.surveillance.surveillance import (
+    MonitorBox, magnifier_placements, magnifier_size, render_surveillance,
+)
+from piccraft.surveillance.surveillance_invert import BACKGROUND_COLORS, SYMBOL_STYLES, adapted_tint, has_subject
 
 
 class FaceDetectionWorker(QThread):
@@ -93,10 +95,11 @@ class MonitorPreview(ImagePreview):
     def box_at(self, point):
         return next((box for box in reversed(self.boxes) if self.box_rect_image(box).contains(point)), None)
 
-    def magnifier_at(self, point):
+    def magnifier_at(self, point, widget_point=None):
         for box, area in magnifier_placements(self.image.width(), self.image.height(),
                                               self.boxes, self.settings):
-            if area.contains(point):
+            # 细长小图的右下角手柄可能部分位于图外。
+            if area.contains(point) or (widget_point is not None and self.magnifier_handle_at(area, widget_point)):
                 return box, area
         return None
 
@@ -110,19 +113,14 @@ class MonitorPreview(ImagePreview):
 
     def magnifier_handle_at(self, area, widget_point):
         rect = self.to_widget_rect(area)
-        if rect.width() < 14:
-            return False
-        # 小放大框仍需保留可拖动的中心区域，避免把移动误判为缩放。
-        size = min(14.0, max(4.0, rect.width()*.30))
-        return QRectF(rect.bottomRight()-QPointF(size, size), QSizeF(size+2, size+2)).contains(widget_point)
+        # 横、竖长条都按长边限制手柄热区，留出中心区域用于移动。
+        size = min(14., max(rect.width(), rect.height())*.30)
+        return QRectF(rect.bottomRight()-QPointF(size, size), QSizeF(size+4, size+4)).contains(widget_point)
 
-    def paintEvent(self, event):
-        painter = QPainter(self)
-        painter.fillRect(self.rect(), QColor("#eef0f3"))
-        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        painter.setClipRect(self.viewport_rect())
-        rendered = render_surveillance(self.image, self.boxes, self.settings)
-        painter.drawImage(self.image_rect(), rendered)
+    def effect_image(self):
+        return render_surveillance(self.image, self.boxes, self.settings)
+
+    def paint_overlays(self, painter):
         for box in self.boxes:
             rect = self.to_widget_rect(self.box_rect_image(box))
             selected = box.id == self.selected_id
@@ -173,12 +171,13 @@ class MonitorPreview(ImagePreview):
         if handle:
             self._drag_kind, self._drag_box = "resize:"+handle, box
         else:
-            hit = self.magnifier_at(point)
+            hit = self.magnifier_at(point, pos)
             if hit:
                 self.selected_id, self._drag_box = hit[0].id, hit[0]
                 self._drag_start = point
+                self._zoom_area = QRectF(hit[1])
                 if self.magnifier_handle_at(hit[1], pos):
-                    self._drag_kind = "zoom_resize"; self._zoom_area = QRectF(hit[1])
+                    self._drag_kind = "zoom_resize"
                 else:
                     self._drag_kind = "zoom"; self._zoom_offset = point-hit[1].topLeft()
                 self.update(); return
@@ -205,20 +204,29 @@ class MonitorPreview(ImagePreview):
         elif self._drag_kind == "move":
             moved = self._drag_original.translated(point.x()-self._drag_start.x(), point.y()-self._drag_start.y()).intersected(bounds)
             self._store_rect(self._drag_box, moved)
-        elif self._drag_kind == "zoom":
-            target = point-self._zoom_offset
-            self._drag_box.zoom_x = min(max(0.0, target.x()/self.image.width()), 1.0)
-            self._drag_box.zoom_y = min(max(0.0, target.y()/self.image.height()), 1.0)
-        elif self._drag_kind == "zoom_resize":
+        elif self._drag_kind in ("zoom", "zoom_resize"):
             area = self._zoom_area
             short = min(self.image.width(), self.image.height())
-            side = min(max(24.0, point.x()-area.left(), point.y()-area.top()), short*.9)
-            # 放大后自动向内收，保证整块放大图留在照片内。
-            left = min(max(0.0, area.left()), self.image.width()-side)
-            top = min(max(0.0, area.top()), self.image.height()-side)
+            if self._drag_kind == "zoom_resize":
+                # 只采用鼠标位移在原对角线上的分量，按下手柄时不跳变。
+                diagonal = area.bottomRight() - area.topLeft()
+                movement = QPointF.dotProduct(point - self._drag_start, diagonal)
+                factor = 1 + movement / QPointF.dotProduct(diagonal, diagonal)
+                length = max(area.width(), area.height()) * factor
+                size = magnifier_size(area, short, length/short)
+                target = area.topLeft()
+                self._drag_box.zoom_size = max(size.width(), size.height()) / short
+            else:
+                target = point-self._zoom_offset
+                size = area.size()
+                # 自动避让曾缩小小图时，固定位置也保留当前可见尺寸。
+                original = self.box_rect_image(self._drag_box)
+                if size != magnifier_size(original, short, self._drag_box.zoom_size):
+                    self._drag_box.zoom_size = max(size.width(), size.height()) / short
+            left = min(max(0.0, target.x()), self.image.width()-size.width())
+            top = min(max(0.0, target.y()), self.image.height()-size.height())
             self._drag_box.zoom_x = left/self.image.width()
             self._drag_box.zoom_y = top/self.image.height()
-            self._drag_box.zoom_size = side/short
         elif self._drag_kind.startswith("resize:"):
             direction = self._drag_kind.split(":", 1)[1]
             r = QRectF(self._drag_original)
@@ -273,12 +281,13 @@ class MonitorPreview(ImagePreview):
 
 
 class SurveillanceEditor(EditorWindow):
+    preview_class = MonitorPreview
+    upscale_preview = True
+
     def __init__(self, image, image_path, mode_index, mode_name, parent=None):
         super().__init__(image, image_path, mode_index, mode_name, parent)
         self.source_image = image.copy()
-        shown = image.scaled(1000, 1000, Qt.AspectRatioMode.KeepAspectRatio,
-                             Qt.TransformationMode.SmoothTransformation)
-        self.monitor_preview = MonitorPreview(shown)
+        self.monitor_preview = self.preview
         self.settings = {"layout": "监控取景器", "tone": "冷色", "color": "#ff3030",
                          "line": 2, "scan": 18, "camera": "CAMERA 0.2",
                          "timestamp": "23:12:07", "magnifier": True, "warning": True,
@@ -289,8 +298,6 @@ class SurveillanceEditor(EditorWindow):
                          "bg_grain": True, "subject_base": True, "subject_base_color": "#f4f2ed"}
         self.monitor_preview.settings = self.settings
         layout = self.centralWidget().layout()
-        layout.replaceWidget(self.preview, self.monitor_preview)
-        self.preview.hide(); self.preview.deleteLater(); self.preview = self.monitor_preview
         self.note.setText("手动添加框；点击选择，拖框移动，拖四角缩放；拖放大图移动、拖其右下角改大小；Delete 删除。"
                           "符号化的主体用“框选主体”单独选取，与监控框互不影响。")
         self.note.setWordWrap(True)
@@ -406,14 +413,21 @@ class SurveillanceEditor(EditorWindow):
         self.magnifier_check.toggled.connect(lambda value:self.set_setting("magnifier",value))
         deco.addWidget(self.magnifier_check)
         self.magnifier_controls=QWidget();zoom=QGridLayout(self.magnifier_controls);zoom.setContentsMargins(0,0,0,0)
-        self.magnifier_slider=QSlider(Qt.Orientation.Horizontal);self.magnifier_slider.setRange(10,90);self.magnifier_slider.setValue(20)
-        self.magnifier_slider.setToolTip("只调整当前监控框的放大框；边长占照片短边的百分比。")
+        self.magnifier_target=QComboBox()
+        self.magnifier_target.setPlaceholderText("请先添加监控框")
+        self.magnifier_target.currentIndexChanged.connect(self.box_list.setCurrentIndex)
+        zoom.addWidget(QLabel("调整对象"),0,0)
+        zoom.addWidget(self.magnifier_target,0,1,1,3)
+        self.magnifier_slider=QSlider(Qt.Orientation.Horizontal);self.magnifier_slider.setRange(4,90);self.magnifier_slider.setValue(20)
+        self.magnifier_slider.setMinimumHeight(26)
+        self.magnifier_slider.setToolTip("放大图保持监控框的宽高比，百分比表示放大图长边占照片短边的比例。")
         self.magnifier_slider.valueChanged.connect(self.set_magnifier_size)
-        self.magnifier_value=slider_row(zoom,"当前框放大尺寸",0,self.magnifier_slider,"%")
+        self.magnifier_value=slider_row(zoom,"放大框尺寸",1,self.magnifier_slider,"%")
         self.reset_zoom_button=QPushButton("重置所有放大框位置");self.reset_zoom_button.clicked.connect(self.reset_magnifiers)
         self.reset_zoom_button.setToolTip("恢复全部放大框的自动排布，并恢复默认大小。")
-        zoom.addWidget(self.reset_zoom_button,1,0,1,4)
-        zoom.addWidget(hint("尺寸只修改当前框；重置作用于全部放大框，也会恢复默认大小。"),2,0,1,4)
+        zoom.addWidget(self.reset_zoom_button,2,0,1,4)
+        self.magnifier_hint=hint("")
+        zoom.addWidget(self.magnifier_hint,3,0,1,4)
         deco.addWidget(self.magnifier_controls)
         self.warning_check=QCheckBox("显示警告标记");self.warning_check.setChecked(True)
         self.warning_check.toggled.connect(lambda value:self.set_setting("warning",value));deco.addWidget(self.warning_check)
@@ -453,7 +467,7 @@ class SurveillanceEditor(EditorWindow):
         self.gap_slider.valueChanged.connect(lambda value:self.set_setting("gap",value))
         slider_row(symbols,"符号留空比例",2,self.gap_slider,"%")
         self.subject_base_check=QCheckBox("显示主体浅色底");self.subject_base_check.setChecked(True)
-        self.subject_base_check.setToolTip("在轮廓内铺浅色底，留空处显示浅色；关闭后留空处透出背景照片。")
+        self.subject_base_check.setToolTip("关闭浅色底后，符号之间会透出清晰的主体。")
         self.subject_base_check.toggled.connect(lambda value:self.set_setting("subject_base",value))
         symbols.addWidget(self.subject_base_check,3,0,1,4)
         symbols.addWidget(hint("符号颜色跟随上方框颜色。"),4,0,1,4)
@@ -464,6 +478,7 @@ class SurveillanceEditor(EditorWindow):
         self.bg_color_combo.currentTextChanged.connect(self.set_background_color)
         background.addWidget(QLabel("背景色彩"),0,0);background.addWidget(self.bg_color_combo,0,1,1,3)
         self.bg_blur_slider=QSlider(Qt.Orientation.Horizontal);self.bg_blur_slider.setRange(0,100);self.bg_blur_slider.setValue(65)
+        self.bg_blur_slider.setToolTip("可预先设定强度，提取主体或应用涂抹选区后才会模糊背景。")
         self.bg_blur_slider.valueChanged.connect(lambda value:self.set_setting("bg_blur",value))
         slider_row(background,"背景模糊",1,self.bg_blur_slider)
         self.bg_grain_check=QCheckBox("背景颗粒");self.bg_grain_check.setChecked(True)
@@ -494,7 +509,8 @@ class SurveillanceEditor(EditorWindow):
                                     else "先添加或选择一个监控框；也可在预览中点击选框。")
         magnifier=bool(self.settings["magnifier"])
         self.magnifier_controls.setVisible(magnifier)
-        self.magnifier_slider.setEnabled(magnifier and box is not None)
+        self.magnifier_target.setEnabled(magnifier and bool(count))
+        self.magnifier_slider.setEnabled(magnifier and bool(count))
         self.reset_zoom_button.setEnabled(magnifier and bool(count))
         color=self.settings["color"]
         self.color_code.setText(color)
@@ -506,7 +522,7 @@ class SurveillanceEditor(EditorWindow):
             widget.setEnabled(enabled)
         subjects=bool(self.monitor_preview.subject_rects)
         busy=bool(self._subject_worker and self._subject_worker.isRunning())
-        self.clear_subject_button.setEnabled(subjects)
+        self.clear_subject_button.setEnabled(subjects or self.settings["subject_mask"] is not None)
         self.extract_button.setEnabled(enabled and subjects and not busy)
         self.refine_button.setEnabled(enabled and not busy)
 
@@ -516,6 +532,7 @@ class SurveillanceEditor(EditorWindow):
         self.parameters_panel.layout().activate();self.parameters_panel.updateGeometry()
 
     def begin_add(self):
+        self.comparison.split_button.setChecked(False)
         self.monitor_preview.subject_mode = False
         self.monitor_preview.edit_mode = "add"; self.monitor_preview.setCursor(Qt.CursorShape.CrossCursor)
         self.note.setText("在照片上拖出矩形添加监控框；按 Esc 取消。")
@@ -608,8 +625,8 @@ class SurveillanceEditor(EditorWindow):
         self.update_panel_state()
         self.parameters_panel.layout().activate();self.parameters_panel.updateGeometry()
         self.monitor_preview.update()
-        if value and not self.settings.get("subject_mask"):
-            self.note.setText("主体符号化已开启：先“框选主体”，再“提取主体”；未提取时只显示背景效果。")
+        if value and not has_subject(self.settings.get("subject_mask")):
+            self.note.setText("先框选并提取主体，或用“涂抹修正主体”手动选取。选好主体后才会模糊背景。")
         elif value:
             self.note.setText("主体符号化已开启：符号颜色跟随框颜色；可调留空比例及背景效果。")
         else:
@@ -624,6 +641,7 @@ class SurveillanceEditor(EditorWindow):
         self.monitor_preview.update()
 
     def begin_subject(self):
+        self.comparison.split_button.setChecked(False)
         self.monitor_preview.begin_subject()
         self.note.setText("在照片上拖出独立的“主体”框，可连续框选多个；只用于符号化提取，"
                           "不会新增或修改监控框。按 Esc 结束框选。")
@@ -634,7 +652,7 @@ class SurveillanceEditor(EditorWindow):
         self._automatic_subject_mask = None
         if not count:
             self.subject_status.setText("尚未框选主体：点“框选主体”框住主体，再提取。")
-            self.note.setText("已清除主体框与上次提取的蒙版；监控框不受影响。")
+            self.note.setText("已清除主体选区并停止背景模糊，监控框不受影响。")
         elif self.monitor_preview.subject_mode:
             self.subject_status.setText(f"已框选 {count} 个主体框：可继续拖拽增加，"
                                         "按 Esc 结束后再点“提取主体”。")
@@ -705,6 +723,8 @@ class SurveillanceEditor(EditorWindow):
         if failed:
             text += f"另有 {failed} 个框未能提取，可调整后重试。"
         self.subject_status.setText(text+"可用“涂抹修正主体”补回漏选或擦除误选；重画主体框会清除修正。")
+        if self.settings["invert"]:
+            self.note.setText("已提取主体。可调整背景模糊强度，或用涂抹工具修正主体边缘。")
         self.statusBar().showMessage("主体提取完成。")
         self.monitor_preview.update()
 
@@ -737,6 +757,9 @@ class SurveillanceEditor(EditorWindow):
         def finished(answer):
             if answer==QDialog.DialogCode.Accepted:
                 self.settings["subject_mask"]=dialog.result_mask()
+                self.update_panel_state()
+                self.note.setText("已应用主体选区，可调整背景模糊强度。" if has_subject(self.settings["subject_mask"])
+                                  else "主体选区为空，背景模糊已暂停。")
                 self.subject_status.setText("已应用涂抹修正；再次打开可继续编辑。重新提取或重画主体框会替换修正。")
                 self.monitor_preview.update()
                 self.statusBar().showMessage("主体选区已修正，预览和导出使用同一选区。")
@@ -751,46 +774,67 @@ class SurveillanceEditor(EditorWindow):
         self.statusBar().showMessage("放大框已恢复自动排布。")
 
     def set_magnifier_size(self, value):
-        box = self.selected_box()
+        box = self.magnifier_box()
         if not box:
             return
-        area = next((area for candidate, area in magnifier_placements(
-            self.monitor_preview.image.width(), self.monitor_preview.image.height(),
-            self.monitor_preview.boxes, self.settings) if candidate is box), None)
-        if area:
-            box.zoom_x = area.left()/self.monitor_preview.image.width()
-            box.zoom_y = area.top()/self.monitor_preview.image.height()
+        # 调整大小时仍然自动避让；只有直接拖动放大图才固定位置。
         box.zoom_size = value/100
+        self.sync_magnifier()
         self.monitor_preview.update()
+
+    def magnifier_box(self):
+        target = self.magnifier_target.currentData()
+        return next((box for box in self.monitor_preview.boxes if box.id == target), None)
 
     def selected_box(self):
         return next((box for box in self.monitor_preview.boxes if box.id == self.monitor_preview.selected_id), None)
 
     def sync_box_list(self):
+        # 点击画布空白处会取消编辑选中态，放大尺寸仍指向上次调整的框。
+        previous = self.magnifier_target.currentData()
+        self.magnifier_target.blockSignals(True)
+        self.magnifier_target.clear()
         self.box_list.blockSignals(True); self.box_list.clear()
         for i, box in enumerate(self.monitor_preview.boxes):
             lines = (box.label or "").splitlines()
             title = lines[0] if lines and lines[0].strip() else "无标签"
             self.box_list.addItem(f"框 {i+1} · {title}", box.id)
+            self.magnifier_target.addItem(f"框 {i+1} · {title[:16]}", box.id)
         self.box_list.setCurrentIndex(self.box_list.findData(self.monitor_preview.selected_id)); self.box_list.blockSignals(False)
         box = self.selected_box()
+        index = self.box_list.currentIndex() if box else self.magnifier_target.findData(previous)
+        self.magnifier_target.setCurrentIndex(max(0, index))
+        self.magnifier_target.blockSignals(False)
         text = box.label if box else ""
         if self.label_edit.toPlainText() != text:
             self.label_edit.blockSignals(True)
             self.label_edit.setPlainText(text)
             self.label_edit.blockSignals(False)
-        areas = magnifier_placements(self.monitor_preview.image.width(),
-                                     self.monitor_preview.image.height(),
-                                     self.monitor_preview.boxes, self.settings)
+        self.sync_magnifier()
+        self.update_panel_state()
+
+    def sync_magnifier(self):
+        box = self.magnifier_box()
+        preview = self.monitor_preview
+        width, height = preview.image.width(), preview.image.height()
+        areas = magnifier_placements(width, height, preview.boxes, self.settings)
         area = next((area for candidate, area in areas if candidate is box), None)
-        if area:
-            value = round(area.width()/min(self.monitor_preview.image.width(),
-                                           self.monitor_preview.image.height())*100)
+        actual = round(max(area.width(), area.height()) * 100 / min(width, height)) if area else 0
+        value = round(box.zoom_size * 100) if box and box.zoom_size is not None else actual or 20
+        if self.magnifier_slider.value() != value:
             self.magnifier_slider.blockSignals(True)
-            self.magnifier_slider.setValue(min(90, max(10, value)))
+            self.magnifier_slider.setValue(value)
             self.magnifier_slider.blockSignals(False)
         self.magnifier_value.setText(f"{self.magnifier_slider.value()}%")
-        self.update_panel_state()
+        if not box:
+            message = "请先手动添加监控框或自动识别人脸。"
+        elif not area:
+            message = "没有空间放置放大图，请移动或缩小监控框。"
+        elif actual < value:
+            message = f"为避开监控框，当前实际显示 {actual}%。拖动小图固定位置后可继续放大。"
+        else:
+            message = "放大图与监控框等比例。拖动小图可固定位置，拖右下角可等比缩放。"
+        self.magnifier_hint.setText(message)
 
     def select_box(self, index):
         self.monitor_preview.selected_id = self.box_list.itemData(index) if index >= 0 else None
@@ -816,7 +860,7 @@ class SurveillanceEditor(EditorWindow):
     def image_for_export(self):
         return render_surveillance(self.source_image, self.monitor_preview.boxes, self.settings)
 
-    def closeEvent(self, event):
+    def _prepare_close(self):
         running=[worker for worker in (self._detection_worker,self._subject_worker)
                  if worker and worker.isRunning()]
         if running:
@@ -827,13 +871,15 @@ class SurveillanceEditor(EditorWindow):
                 for worker in running:
                     worker.finished.connect(self.finish_pending_close)
                     worker.requestInterruption()
-            event.ignore()
-            return
-        super().closeEvent(event)
+                # 检查状态与连接信号之间，最后一个任务也可能已经结束。
+                self.finish_pending_close()
+            return False
+        return True
 
     @Slot()
     def finish_pending_close(self):
         if self._close_pending:
             if any(worker and worker.isRunning() for worker in (self._detection_worker,self._subject_worker)):
                 return
+            self._close_pending=False
             QTimer.singleShot(0,self.close)

@@ -4,15 +4,16 @@ import sys
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QCoreApplication, Qt
-from PySide6.QtGui import QImageReader
+from PySide6.QtCore import QCoreApplication, QEvent, QRectF, QSize, Qt, QTimer
+from PySide6.QtGui import QColor, QImageReader, QPainter, QPainterPath, QPen, QPixmap
+from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
-    QApplication, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
-    QLabel, QMainWindow, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
+    QApplication, QFileDialog, QFrame, QHBoxLayout,
+    QLabel, QMainWindow, QMessageBox, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
     QDialog, QDialogButtonBox, QTextBrowser,
 )
 
-from piccraft.common.editor import EditorWindow, ImagePreview
+from piccraft.common.editor import EditorWindow, ImagePreview, discard_dialog
 from piccraft.hollow.hollow_editor import HollowEditor
 
 if QCoreApplication.instance() is None:
@@ -43,12 +44,133 @@ MODES = (
 )
 
 
+COVER_DIR = Path(__file__).resolve().parents[1] / "assets" / "covers"
+MODE_COVERS = (
+    ("hollow",), ("halftone",), ("monitor", "subject"), ("collage",), ("glitch",),
+)
+
+
+class ModeCover(QWidget):
+    """等比裁切封面，多张例图在同一张卡片内上下排列。"""
+    def __init__(self, names):
+        super().__init__()
+        self.images = [QPixmap(str(COVER_DIR / f"{name}.jpg")) for name in names]
+        # 镂空示例的拼接图案集中在最右侧。
+        self.align_right = names == ("hollow",)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
+        path = QPainterPath()
+        path.addRoundedRect(QRectF(self.rect()), 6, 6)
+        painter.setClipPath(path)
+        painter.fillRect(self.rect(), Qt.GlobalColor.lightGray)
+        gap = 2
+        height = (self.height() + gap) / len(self.images) - gap
+        for row, image in enumerate(self.images):
+            if image.isNull() or height <= 0 or not self.width():
+                continue
+            target = QRectF(0, row * (height + gap), self.width(), height)
+            scale = min(image.width() / target.width(), image.height() / target.height())
+            source = QRectF(0, 0, target.width() * scale, target.height() * scale)
+            source.moveCenter(QRectF(image.rect()).center())
+            if self.align_right:
+                source.moveRight(image.width())
+            painter.drawPixmap(target, image, source)
+
+
+class CoverPreview(QLabel):
+    """在卡片旁展示完整例图，不拦截鼠标或改变主页布局。"""
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setStyleSheet("background: white; border: 1px solid #c6ceda; border-radius: 8px; padding: 7px;")
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.hide()
+        self.cover = None
+        self.image = None
+        self.timer = QTimer(self)
+        self.timer.setSingleShot(True)
+        self.timer.timeout.connect(self.show_image)
+        parent.window().installEventFilter(self)
+
+    def dismiss(self):
+        self.timer.stop()
+        self.cover = self.image = None
+        self.hide()
+
+    def eventFilter(self, watched, event):
+        kind = event.type()
+        if watched is self.window():
+            if kind in (QEvent.Type.WindowDeactivate, QEvent.Type.Resize, QEvent.Type.Hide):
+                self.dismiss()
+        elif kind in (QEvent.Type.Leave, QEvent.Type.MouseButtonPress, QEvent.Type.Hide):
+            self.dismiss()
+        elif kind in (QEvent.Type.Enter, QEvent.Type.MouseMove, QEvent.Type.ToolTip):
+            cover = watched.findChild(ModeCover)
+            point = event.pos() if kind == QEvent.Type.ToolTip else event.position().toPoint()
+            if not cover.geometry().contains(point) or watched.isDown():
+                self.dismiss()
+            elif kind == QEvent.Type.ToolTip:
+                return True
+            else:
+                y = point.y() - cover.y()
+                image = cover.images[y * len(cover.images) // cover.height()]
+                if image is not self.image:
+                    self.cover, self.image = cover, image
+                    if self.isVisible():
+                        self.show_image()
+                    else:
+                        self.timer.start(200)
+        return False
+
+    def show_image(self):
+        if self.image is None or self.image.isNull():
+            self.dismiss()
+            return
+        panel = self.parentWidget()
+        card = self.cover.parentWidget().geometry()
+        left, right = card.left(), panel.width() - card.right() - 1
+        # 选空间更大的一侧，给卡片、面板边缘和预览边框留出间距。
+        limit = QSize(min(600, max(left, right) - 40), min(540, panel.height() - 40))
+        size = self.image.size().scaled(limit, Qt.AspectRatioMode.KeepAspectRatio)
+        ratio = self.devicePixelRatioF()
+        pixmap = self.image.scaled(size * ratio, Qt.AspectRatioMode.KeepAspectRatio,
+                                   Qt.TransformationMode.SmoothTransformation)
+        pixmap.setDevicePixelRatio(ratio)
+        self.setPixmap(pixmap)
+        self.resize(size + QSize(16, 16))
+        x = card.right() + 13 if right >= left else card.left() - 12 - self.width()
+        y = min(card.center().y() - self.height() // 2, panel.height() - self.height() - 12)
+        self.move(x, max(12, y))
+        self.raise_()
+        self.show()
+
+
+class PreviewPlaceholder(QLabel):
+    def paintEvent(self, event):
+        # 整条圆角虚线向内留出抗锯齿空间，避免分数缩放时裁掉上边和左边。
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pen = QPen(QColor("#b5bfce"), 1.2)
+        pen.setDashPattern([3, 2.5])
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen)
+        painter.setBrush(QColor("#f7f8fa"))
+        painter.drawRoundedRect(QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5), 5, 5)
+        painter.end()
+        super().paintEvent(event)
+
+
 class HomeWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.image_path = None
         self.source_image = None
         self.editors = set()
+        self._exit_dialog = None
+        self._exit_pending = False
         self.mode_buttons = []
         self._developer_dialog = None
         self.setWindowTitle(APP_NAME)
@@ -59,11 +181,13 @@ class HomeWindow(QMainWindow):
         self.setCentralWidget(root)
         layout = QVBoxLayout(root)
         layout.setContentsMargins(32, 26, 32, 22)
-        layout.setSpacing(18)
+        layout.setSpacing(12)
 
-        title = QLabel(APP_NAME)
-        title.setObjectName("title")
-        layout.addWidget(title)
+        self.logo = QSvgWidget(str(COVER_DIR.parent / "piccraft.svg"))
+        self.logo.setAccessibleName("PICCRAFT")
+        self.logo.setFixedSize(self.logo.renderer().viewBox().size().scaled(
+            340, 60, Qt.AspectRatioMode.KeepAspectRatio))
+        layout.addWidget(self.logo, alignment=Qt.AlignmentFlag.AlignLeft)
         subtitle = QLabel("导入一张照片，选择你想尝试的视觉风格。")
         subtitle.setObjectName("muted")
         layout.addWidget(subtitle)
@@ -75,7 +199,7 @@ class HomeWindow(QMainWindow):
         image_row.setSpacing(26)
 
         self.image_row = image_row
-        self.home_preview = QLabel("图片预览区域")
+        self.home_preview = PreviewPlaceholder("图片预览区域")
         self.home_preview.setObjectName("placeholder")
         self.home_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.home_preview.setMinimumSize(280, 190)
@@ -109,34 +233,33 @@ class HomeWindow(QMainWindow):
         section = QLabel("选择模式")
         section.setObjectName("sectionTitle")
         layout.addWidget(section)
-        mode_container = QWidget()
-        grid = QGridLayout(mode_container)
-        grid.setContentsMargins(0,0,0,0)
-        grid.setSpacing(14)
+        cards = QHBoxLayout()
+        cards.setSpacing(12)
+        self.cover_preview = CoverPreview(root)
         for index, (name, description) in enumerate(MODES):
-            card = QFrame()
-            card.setObjectName("panel")
-            card_layout = QVBoxLayout(card)
-            card_layout.setContentsMargins(18, 16, 18, 16)
-            card_layout.setSpacing(10)
-            button = QPushButton(name)
-            button.setMinimumHeight(40)
+            button = QPushButton()
+            button.setObjectName("modeCard")
+            button.setAccessibleName(name)
+            button.setToolTip(description)
+            button.setMinimumHeight(164)
+            button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+            card_layout = QVBoxLayout(button)
+            card_layout.setContentsMargins(8, 8, 8, 12)
+            card_layout.setSpacing(9)
+            card_layout.addWidget(ModeCover(MODE_COVERS[index]), 1)
+            button.setMouseTracking(True)
+            button.installEventFilter(self.cover_preview)
+            label = QLabel(name)
+            label.setObjectName("sectionTitle")
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            card_layout.addWidget(label)
             button.setCheckable(True)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.clicked.connect(lambda checked=False, i=index: self.select_mode(i))
             self.mode_buttons.append(button)
-            card_layout.addWidget(button)
-            text = QLabel(description)
-            text.setWordWrap(True)
-            text.setObjectName("muted")
-            card_layout.addWidget(text)
-            grid.addWidget(card, index // 2, index % 2)
-        mode_scroll = QScrollArea()
-        mode_scroll.setWidgetResizable(True)
-        mode_scroll.setFrameShape(QFrame.Shape.NoFrame)
-        mode_scroll.setMinimumHeight(230)
-        mode_scroll.setWidget(mode_container)
-        layout.addWidget(mode_scroll,1)
+            cards.addWidget(button, 1)
+        layout.addLayout(cards, 1)
 
         self.selection_label = QLabel("当前模式：尚未选择")
         self.selection_label.setObjectName("muted")
@@ -207,6 +330,7 @@ class HomeWindow(QMainWindow):
 
     def select_mode(self, index):
         if self.source_image is None:
+            self.mode_buttons[index].setChecked(False)
             QMessageBox.information(self, "请先导入照片", "导入照片后，再选择想使用的模式。")
             return
         for i, button in enumerate(self.mode_buttons):
@@ -235,9 +359,43 @@ class HomeWindow(QMainWindow):
             window_class = HollowEditor if index == 0 else EditorWindow
         editor = window_class(self.source_image, self.image_path, index, MODES[index][0], self)
         self.editors.add(editor)
-        editor.editingDiscarded.connect(lambda window=editor: self.editors.discard(window))
+        editor.editingDiscarded.connect(lambda: self._editor_closed(editor))
         editor.destroyed.connect(lambda _=None, window=editor: self.editors.discard(window))
         editor.show()
+
+    def _editor_closed(self, editor):
+        self.editors.discard(editor)
+        if self._exit_pending and not self.editors:
+            QTimer.singleShot(0, self.close)
+
+    def closeEvent(self, event):
+        # 主页是主窗口，直接关闭会结束事件循环，子窗口可能收不到关闭事件。
+        if not self.editors:
+            super().closeEvent(event)
+            return
+        event.ignore()
+        if self._exit_dialog is not None or self._exit_pending:
+            return
+        box = discard_dialog(
+            self, "退出 PicCraft", f"还有 {len(self.editors)} 个编辑窗口，是否放弃全部编辑并退出？",
+            "未导出的效果将丢失。选择 No 可继续编辑。",
+        )
+        self._exit_dialog = box
+
+        def finish(answer):
+            self._exit_dialog = None
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            self._exit_pending = True
+            self.setEnabled(False)
+            if not self.editors:
+                self.close()
+                return
+            for editor in tuple(self.editors):
+                editor.discard_and_close()
+
+        box.finished.connect(finish)
+        box.open()
 
 
 STYLE = """
@@ -247,7 +405,7 @@ QLabel#title { font-size: 26px; font-weight: 600; }
 QLabel#sectionTitle { font-size: 17px; font-weight: 600; }
 QLabel#muted { color: #646b76; }
 QFrame#panel { background: white; border: 1px solid #dfe3e8; border-radius: 8px; }
-QLabel#placeholder { background: #f7f8fa; border: 1px dashed #c8ced7; border-radius: 5px; color: #9299a4; }
+QLabel#placeholder { color: #9299a4; }
 QPushButton { background: #f7f8fa; border: 1px solid #d5dae2; border-radius: 5px; padding: 10px 18px; text-align: left; }
 QPushButton:hover { background: #edf0f5; border-color: #a9b3c2; }
 QPushButton:checked { background: #eaf0ff; color: #294d91; border-color: #688ac5; }
@@ -255,6 +413,9 @@ QPushButton#primary { background: #355d9f; color: white; border-color: #355d9f; 
 QPushButton#primary:hover { background: #294d89; }
 QPushButton:focus { border: 2px solid #688ac5; }
 QPushButton:disabled { color: #969ca5; background: #f3f4f6; border-color: #e1e4e9; }
+QPushButton#modeCard { background: white; border: 1px solid #dfe3e8; border-radius: 9px; padding: 0; }
+QPushButton#modeCard:hover, QPushButton#modeCard:focus { border: 2px solid #90a9d5; }
+QPushButton#modeCard:checked { background: #eaf0ff; border: 2px solid #688ac5; }
 QStatusBar { background: #f5f6f8; color: #646b76; }
 """
 

@@ -16,7 +16,7 @@ class GlitchPanelTests(unittest.TestCase):
         self.editor=GlitchEditor(sky_photo(320,240),Path('sample.png'),4,'数码故障')
 
     def tearDown(self):
-        self.editor.close();self.editor.deleteLater();APP.processEvents()
+        self.editor.discard_and_close();self.editor.deleteLater();APP.processEvents()
 
     def test_region_controls_and_count(self):
         e=self.editor

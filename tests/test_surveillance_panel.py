@@ -1,8 +1,9 @@
 """监控面板的选中状态、参数作用范围和条件显示回归。"""
 import unittest
-from PySide6.QtCore import QRectF
+from PySide6.QtCore import QPoint, QRectF, Qt
+from PySide6.QtTest import QTest
 from PySide6.QtGui import QColor,QImage
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionSlider
 from piccraft.surveillance.surveillance import MonitorBox
 from piccraft.surveillance.surveillance_editor import SurveillanceEditor
 
@@ -16,7 +17,7 @@ class SurveillancePanelTests(unittest.TestCase):
         self.editor.show();APP.processEvents()
 
     def tearDown(self):
-        self.editor.close();self.editor.deleteLater();APP.processEvents()
+        self.editor.discard_and_close();self.editor.deleteLater();APP.processEvents()
 
     def select_boxes(self):
         e=self.editor
@@ -58,6 +59,7 @@ class SurveillancePanelTests(unittest.TestCase):
         e.decoration_toggle.click();self.assertFalse(e.decoration_content.isHidden())
         e.magnifier_slider.setValue(40)
         self.assertEqual(first.zoom_size,.4);self.assertIsNone(second.zoom_size)
+        self.assertIsNone(first.zoom_x);self.assertIsNone(first.zoom_y)
         e.magnifier_check.setChecked(False)
         self.assertTrue(e.magnifier_controls.isHidden())
         self.assertFalse(e.magnifier_slider.isEnabled())
@@ -68,6 +70,40 @@ class SurveillancePanelTests(unittest.TestCase):
         first.zoom_x=.2;second.zoom_x=.5;second.zoom_size=.3
         e.reset_zoom_button.click()
         for box in (first,second):self.assertIsNone(box.zoom_x);self.assertIsNone(box.zoom_size)
+
+    def test_drag_size_after_deselect_and_delete(self):
+        e = self.editor
+        e.decoration_toggle.click()
+        slider = e.magnifier_slider
+        self.assertFalse(slider.isEnabled())
+        first, second = self.select_boxes()
+        e.magnifier_target.setCurrentIndex(1)
+        self.assertIs(e.selected_box(), second)
+        e.monitor_preview.selected_id = None
+        e.sync_box_list()
+        self.assertTrue(slider.isEnabled())
+        self.assertEqual(e.magnifier_target.currentData(), second.id)
+        APP.processEvents()
+        e.parameters_scroll.ensureWidgetVisible(slider)
+        option = QStyleOptionSlider()
+        slider.initStyleOption(option)
+        handle = slider.style().subControlRect(QStyle.ComplexControl.CC_Slider, option,
+                                              QStyle.SubControl.SC_SliderHandle, slider)
+        QTest.mousePress(slider, Qt.MouseButton.LeftButton, pos=handle.center())
+        right = QPoint(slider.width()-10, handle.center().y())
+        QTest.mouseMove(slider, right)
+        self.assertGreater(second.zoom_size, .7)
+        self.assertIn("实际显示", e.magnifier_hint.text())
+        left = QPoint(slider.width()//5, right.y())
+        QTest.mouseMove(slider, left)
+        QTest.mouseRelease(slider, Qt.MouseButton.LeftButton, pos=left)
+        self.assertLess(second.zoom_size, .3)
+        self.assertIsNone(first.zoom_size)
+        e.box_list.setCurrentIndex(1)
+        e.delete_button.click()
+        self.assertIs(e.magnifier_box(), first)
+        slider.setValue(35)
+        self.assertEqual(first.zoom_size, .35)
 
     def test_subject_controls_are_independent_and_keep_settings_when_hidden(self):
         e=self.editor;boxes=self.select_boxes()

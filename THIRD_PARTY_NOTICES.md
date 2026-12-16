@@ -1,5 +1,10 @@
 # 第三方来源与许可
 
+## In My Closet
+
+- 主页字标 `assets/piccraft.svg` 使用 Little Starseed 的 [In My Closet](https://www.dafont.com/in-my-closet.font) 字体转为矢量轮廓。
+- 字体包内的 `closet.txt` 标明字体为 freeware。应用仅加载字标，无需安装字体。
+
 ## Paper Shaders
 
 - 项目：https://github.com/paper-design/shaders

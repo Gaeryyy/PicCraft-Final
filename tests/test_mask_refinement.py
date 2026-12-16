@@ -4,7 +4,7 @@ import time
 from PySide6.QtCore import QPointF,QRectF,QSize,Qt,QThread
 from PySide6.QtGui import QColor,QImage
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 from piccraft.surveillance.mask_refinement import MaskDocument,MaskRefinementDialog
 from piccraft.surveillance.surveillance_editor import SurveillanceEditor
 from piccraft.surveillance.surveillance_invert import apply_invert_effect
@@ -19,13 +19,22 @@ def photo():
 class MaskRefinementTests(unittest.TestCase):
     def test_closing_waits_asynchronously_for_running_worker(self):
         from shiboken6 import isValid
-        class SlowWorker(QThread):
-            def run(self):self.msleep(200)
         editor=SurveillanceEditor(photo(),'sample.png',2,'数码监控');editor.show()
-        worker=SlowWorker(editor);editor._subject_worker=worker;worker.start()
-        editor.close()
-        self.assertTrue(editor._close_pending)
-        self.assertFalse(editor.isEnabled())
+        worker=QThread(editor);editor._subject_worker=worker;worker.start()
+        try:
+            editor.close()
+            editor._back_dialog.button(QMessageBox.StandardButton.No).click()
+            self.assertFalse(editor._close_pending)
+            self.assertFalse(worker.isInterruptionRequested())
+            self.assertTrue(editor.isEnabled())
+            editor.close()
+            editor._back_dialog.button(QMessageBox.StandardButton.Yes).click()
+            self.assertTrue(editor._close_pending)
+            self.assertFalse(editor.isEnabled())
+            self.assertTrue(worker.isInterruptionRequested())
+        finally:
+            worker.quit()
+            worker.wait(3000)
         deadline=time.monotonic()+3
         while isValid(editor) and editor.isVisible() and time.monotonic()<deadline:QTest.qWait(30)
         self.assertTrue(not isValid(editor) or not editor.isVisible())
@@ -80,8 +89,11 @@ class MaskRefinementTests(unittest.TestCase):
             self.assertIsNone(editor._mask_dialog)
             self.assertEqual(editor.settings['subject_mask'].pixelColor(200,150).red(),255)
             self.assertNotEqual(before,editor.image_for_export())
+            self.assertTrue(editor.clear_subject_button.isEnabled())
+            editor.clear_subject_button.click()
+            self.assertEqual(before,editor.image_for_export())
             self.assertEqual(image,original)
-        finally:editor.close();APP.processEvents()
+        finally:editor.discard_and_close();APP.processEvents()
 
     def test_symbols_do_not_cover_erased_pixels(self):
         mask=QImage(400,300,QImage.Format.Format_Grayscale8);mask.fill(0)

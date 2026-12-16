@@ -43,23 +43,22 @@ def _background_color(rgb, width, height, stride):
 
 
 def _apply_region(mask, region, width, height):
-    """按手动框选范围裁剪掩码，返回 (mask, coverage)。"""
-    coverage = sum(sum(row) for row in mask) / (width * height)
+    """按框选范围裁剪，保留预览和原尺寸导出共用的原始识别结果。"""
     if region is None:
-        return mask, coverage
+        return mask, sum(map(sum, mask)) / (width * height)
     nx, ny, nw, nh = region
     x0 = max(0, min(width - 1, int(nx * width)))
     x1 = max(0, min(width, int((nx + nw) * width)))
     y0 = max(0, min(height - 1, int(ny * height)))
     y1 = max(0, min(height, int((ny + nh) * height)))
-    for y in range(height):
-        row = mask[y]
-        for x in range(width):
-            if not (x0 <= x < x1 and y0 <= y < y1):
-                row[x] = 0
+    cropped = [bytearray(width) for _ in range(height)]
+    inside = 0
+    for y in range(y0, y1):
+        segment = mask[y][x0:x1]
+        cropped[y][x0:x1] = segment
+        inside += sum(segment)
     area = max(1, (x1 - x0) * (y1 - y0))
-    inside = sum(sum(mask[y][x] for x in range(x0, x1)) for y in range(y0, y1))
-    return mask, inside / area
+    return cropped, inside / area
 
 
 def _offset_mask_rows(mask, radius):

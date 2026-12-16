@@ -1,10 +1,11 @@
 """数据模型与可复用的归一化监控框。"""
 
 from dataclasses import dataclass
+from math import hypot
 from uuid import uuid4
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen
+from PySide6.QtCore import QLineF, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QImage, QPainter, QPen
 
 from piccraft.surveillance.surveillance_invert import apply_invert_effect
 
@@ -23,7 +24,7 @@ class MonitorBox:
     id: str = ""
     zoom_x: float | None = None
     zoom_y: float | None = None
-    zoom_size: float | None = None
+    zoom_size: float | None = None  # 放大图长边占照片短边的比例
 
     def __post_init__(self):
         if not self.id:
@@ -39,36 +40,143 @@ def frame_margin(width, height, settings):
     return max(8, round(min(width, height) * (0.035 if archive else 0.02)))
 
 
+def _label_font(settings, scale):
+    return QFont(settings.get("font", "Consolas"),
+                 max(6, round(int(settings.get("font_size", 9))*scale)), QFont.Weight.Bold)
+
+
+def _label_layout(rect, box, index, width, metrics, scale):
+    """渲染和避让使用完全相同的多行标签边界。"""
+    lines = box.label.splitlines()[:4] if box.label else []
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if not lines:
+        lines = [f"TARGET {index+1}"]
+    h = max(18, metrics.height()+4) * len(lines)
+    w = min(width, max(max(map(metrics.horizontalAdvance, lines))+10*scale, 48*scale))
+    top = rect.top()-h if rect.top() >= h else rect.top()
+    return lines, QRectF(min(rect.left(), width-w), top, w, h)
+
+
+def magnifier_size(rect, short, zoom_size):
+    """按监控框的像素比例等比缩放，归一化坐标的宽高不能直接作比例。"""
+    longest = max(rect.width(), rect.height())
+    if zoom_size is None:
+        length = min(short*.9, max(short*28/600, longest*.38))
+    else:
+        length = min(.9, max(.04, zoom_size))*short
+    return rect.size() * (length / longest)
+
+
+def _nearest_inset(target, size, bounds, occupied, gap):
+    """在可用空间里找离目标中心最近的放大图位置，按障碍物边缘搜索。"""
+    w, h = size.width(), size.height()
+    x_min, x_max = bounds.left(), bounds.right()-w
+    y_min, y_max = bounds.top(), bounds.bottom()-h
+    if x_max < x_min or y_max < y_min:
+        return None
+    cx = target.center().x()-w/2
+    cy = target.center().y()-h/2
+    # 将障碍物扩展为放大图左上角的禁入区。两条相邻边之间，可用横向区间不变。
+    blocks = sorted((r.left()-gap-w, r.right()+gap, r.top()-gap-h, r.bottom()+gap)
+                    for r in occupied)
+    rows = {min(max(cy, y_min), y_max)}
+    for _, _, top, bottom in blocks:
+        if y_min <= top <= y_max:
+            rows.add(top)
+        if y_min <= bottom <= y_max:
+            rows.add(bottom)
+    best = None
+
+    def consider(start, end, y):
+        nonlocal best
+        x = min(max(cx, start), end)
+        # 消除不同分辨率产生的浮点尾差。等距时优先横向，再优先右侧。
+        score = (round(hypot(x-cx, y-cy), 6), round(abs(y-cy), 6), -x, y)
+        if best is None or score < best:
+            best = score
+
+    for y in sorted(rows, key=lambda value: (abs(value-cy), value)):
+        if best and round(abs(y-cy), 6) > best[0]:
+            break
+        # 从左向右合并本行的禁入区，每个空隙只需考察最靠近目标的位置。
+        start = x_min
+        for left, right, top, bottom in blocks:
+            if not top < y < bottom or right <= start:
+                continue
+            if left > x_max:
+                break
+            if left >= start:
+                consider(start, left, y)
+            start = right
+        if start <= x_max:
+            consider(start, x_max, y)
+    return QRectF(-best[2], best[3], w, h) if best else None
+
+
 def magnifier_placements(width, height, boxes, settings):
-    """每个框的放大图矩形（图像像素坐标）；手动位置优先，其余自动排布避免重叠。"""
-    if not settings.get("magnifier", True):
+    """手动位置优先，自动放大图就近避开所有监控框、标签和已放置的小图。"""
+    if not boxes or min(width, height) <= 0 or not settings.get("magnifier", True):
         return []
+    short = min(width, height)
+    scale = max(1., short/600)
+    # 无图形环境时仍可单独计算监控框几何位置，字体测量依赖 Qt 图形应用。
+    metrics = QFontMetrics(_label_font(settings, scale)) if QGuiApplication.instance() else None
+    rects = [QRectF(b.x*width, b.y*height, b.width*width, b.height*height) for b in boxes]
+    occupied = list(rects)
+    placed = {}
+    automatic = {}
+    for i, (box, rect) in enumerate(zip(boxes, rects)):
+        if rect.isEmpty():
+            continue
+        if metrics is not None:
+            _, tag = _label_layout(rect, box, i, width, metrics, scale)
+            occupied.append(tag)
+        size = magnifier_size(rect, short, box.zoom_size)
+        if box.zoom_x is not None and box.zoom_y is not None:
+            left = min(max(0., box.zoom_x*width), width-size.width())
+            top = min(max(0., box.zoom_y*height), height-size.height())
+            placed[i] = QRectF(left, top, size.width(), size.height())
+            occupied.append(placed[i])
+        else:
+            automatic[i] = size
+
     margin = frame_margin(width, height, settings)
-    line_scale = max(1.0, min(width, height)/600)
-    gap = max(6, round(8*line_scale))
-    anchor_x, anchor_y = width-margin*.25, height-margin*.25
-    placed, occupied = [], []
-    for box in boxes:
-        if box.zoom_size is None:
-            side = max(28*line_scale, min(box.width*width, box.height*height)*.38)
-        else:
-            side = min(max(24*line_scale, box.zoom_size*min(width, height)), min(width, height)*.9)
-        if box.zoom_x is None or box.zoom_y is None:
-            left, top = anchor_x-side, anchor_y-side
-            while any(QRectF(left-gap, top-gap, side+2*gap, side+2*gap).intersects(area) for area in occupied):
-                left -= side+gap
-                if left < margin:
-                    left, top = anchor_x-side, top-side-gap
-                if top < margin:
-                    left, top = margin, margin
-                    break
-        else:
-            left = min(max(0.0, box.zoom_x*width), width-side)
-            top = min(max(0.0, box.zoom_y*height), height-side)
-        area = QRectF(left, top, side, side)
-        occupied.append(area)
-        placed.append((box, area))
-    return placed
+    frame = QRectF(0, 0, width, height)
+    inner = frame.adjusted(margin, margin + height*.075, -margin, -margin - height*.045)
+    clearance = max(2., (settings.get("line", 2)/2 + 1)*scale)
+    for i, size in automatic.items():
+        area = _nearest_inset(rects[i], size, inner, occupied, max(clearance, short*.035))
+        # 拥挤时先放宽边距，再缩小。无可用位置时保留监控框，不用小图盖住它。
+        if area is None:
+            area = _nearest_inset(rects[i], size, frame, occupied, clearance)
+        if area is None:
+            # 按滑块的 1% 步长找最大可用尺寸，避免调大时反而跳到更小的尺寸。
+            low, high = 4, int(max(size.width(), size.height()) * 100 / short)
+            while low <= high:
+                mid = (low + high) // 2
+                fitted = magnifier_size(rects[i], short, mid / 100)
+                candidate = _nearest_inset(rects[i], fitted, frame, occupied, clearance)
+                if candidate is None:
+                    high = mid - 1
+                else:
+                    area = candidate
+                    low = mid + 1
+        if area is not None:
+            occupied.append(area)
+            placed[i] = area
+    return [(box, placed[i]) for i, box in enumerate(boxes) if i in placed]
+
+
+def _connector(rect, inset):
+    """沿两个中心的连线取边界交点，放大图在任一方向都不会被连线穿过。"""
+    delta = inset.center() - rect.center()
+
+    def edge(box, direction):
+        factor = min(box.width() / (2*abs(delta.x())) if delta.x() else float("inf"),
+                     box.height() / (2*abs(delta.y())) if delta.y() else float("inf"))
+        return box.center() + delta * (direction * factor)
+    return QLineF(edge(rect, 1), edge(inset, -1))
 
 
 def render_surveillance(image, boxes, settings):
@@ -83,7 +191,7 @@ def render_surveillance(image, boxes, settings):
     output = QImage(width, height, QImage.Format.Format_ARGB32)
     output.fill(QColor("#111720" if archive else "#080d12"))
     painter = QPainter(output)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setRenderHints(QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform)
     # Keep source pixels aligned one-to-one with normalized box coordinates;
     # HUD panels are painted over the photo so editing handles map exactly.
     frame = QRectF(0, 0, width, height)
@@ -114,7 +222,9 @@ def render_surveillance(image, boxes, settings):
         painter.drawRect(frame.adjusted(margin, margin+header_h, -margin, -margin-footer_h))
         painter.setPen(QPen(accent, max(1, round(2*line_scale))))
         painter.drawLine(int(frame.left()), int(frame.top()-header_h*.35), int(frame.right()), int(frame.top()-header_h*.35))
-    magnifiers = magnifier_placements(width, height, boxes, settings)
+    magnifiers = {box.id: area for box, area in magnifier_placements(width, height, boxes, settings)}
+    painter.setFont(_label_font(settings, line_scale))
+    metrics = painter.fontMetrics()
     for index, box in enumerate(boxes):
         rect = QRectF(frame.x()+box.x*frame.width(), frame.y()+box.y*frame.height(),
                       box.width*frame.width(), box.height*frame.height())
@@ -125,34 +235,22 @@ def render_surveillance(image, boxes, settings):
                              (rect.left(),rect.bottom(),1,-1),(rect.right(),rect.bottom(),-1,-1)):
             painter.drawLine(int(x),int(y),int(x+sx*corner),int(y))
             painter.drawLine(int(x),int(y),int(x),int(y+sy*corner))
-        lines = [line for line in (box.label or f"TARGET {index+1}").splitlines()][:4]
-        while lines and not lines[-1].strip():
-            lines.pop()
-        if not lines:
-            lines = [f"TARGET {index+1}"]
-        font = QFont(settings.get("font", "Consolas"),
-                     max(6, round(int(settings.get("font_size", 9))*line_scale)), QFont.Weight.Bold)
-        painter.setFont(font)
-        metrics = painter.fontMetrics()
-        tag_h = max(18, metrics.height()+4)
-        tag_w = min(frame.width(), max(max(metrics.horizontalAdvance(line) for line in lines)+10*line_scale,
-                                       48*line_scale))
-        # 标签优先叠放在框上方；顶部空间不足时改为向下排，避免跑出画面。
-        top = rect.top()-tag_h*len(lines) if rect.top()-frame.top() >= tag_h*len(lines) else rect.top()
-        left = min(rect.left(), frame.right()-tag_w)
+        lines, label = _label_layout(rect, box, index, width, metrics, line_scale)
+        tag_h = label.height()/len(lines)
         for row, line in enumerate(lines):
-            tag = QRectF(left, top+row*tag_h, tag_w, tag_h)
+            tag = QRectF(label.left(), label.top()+row*tag_h, label.width(), tag_h)
             painter.fillRect(tag, accent)
             painter.setPen(Qt.GlobalColor.white)
             painter.drawText(tag.adjusted(5*line_scale, 0, -3*line_scale, 0),
                              Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, line)
-        if index < len(magnifiers):
-            inset = magnifiers[index][1]
+        inset = magnifiers.get(box.id)
+        if inset is not None:
             crop = rect.intersected(frame)
             if crop.width() > 1 and crop.height() > 1:
                 painter.drawImage(inset, source, crop)
                 painter.setPen(QPen(accent, max(1, 2*line_scale))); painter.drawRect(inset)
-                painter.drawLine(rect.right(), rect.center().y(), inset.left(), inset.center().y())
+                if not rect.intersects(inset):
+                    painter.drawLine(_connector(rect, inset))
     painter.setPen(QPen(accent, max(1, line_scale)))
     painter.setFont(QFont("Consolas", max(7, round(10*line_scale)), QFont.Weight.Bold))
     camera = settings.get("camera", "CAMERA 0.2")

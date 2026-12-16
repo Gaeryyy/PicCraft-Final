@@ -48,6 +48,12 @@ def main():
         wait_until(lambda:editor.preview_revision==editor.revision,editor)
         assert editor.renderer.initialized and editor.export_button.isEnabled()
         assert editor.result_image.size()==editor.preview_source.size()
+        editor.close()
+        assert editor._back_dialog is not None
+        editor._back_dialog.button(QMessageBox.StandardButton.No).click()
+        assert editor.isVisible() and not editor.renderer.closed
+        editor.schedule_preview()
+        wait_until(lambda:editor.preview_revision==editor.revision,editor)
         initial_uniforms={key:panel.uniforms() for key,panel in editor.panels.items()}
         initial_dots=editor.result_image.copy()
         for key in editor.panels:
@@ -94,6 +100,16 @@ def main():
         wait_until(lambda:editor.preview_revision==editor.revision,editor)
         assert dots.colors['u_colorFront']==front and dots.colors['u_colorBack']!=back
         assert snapshot==image
+        editor.comparison.split_button.click()
+        editor.preview.zoom_by(1.25)
+        position = editor.preview.image_rect()
+        comparison = editor.preview.grab().toImage()
+        QTest.keyPress(editor.preview, Qt.Key.Key_Space)
+        assert editor.preview.grab().toImage() != comparison
+        QTest.keyRelease(editor.preview, Qt.Key.Key_Space)
+        assert editor.preview.grab().toImage() == comparison
+        assert editor.preview.image_rect() == position
+        # 保持分屏，检查导出仍然为完整的高清滤镜图。
         with tempfile.TemporaryDirectory() as folder:
             for suffix in ('png','jpg'):
                 path=str(Path(folder)/f'halftone.{suffix}')
@@ -110,6 +126,8 @@ def main():
                     difference=sum(abs(a[i]-b[i]) for i in range(0,len(a),17))/(len(a)//17+1)
                     assert difference<30,f'Preview/export drift: {difference}'
                     print(f'Preview/export mean sampled difference: {difference:.2f}/255',flush=True)
+        editor.comparison.split_button.click()
+        editor.preview.fit_view()
         for shader in ('glass','cmyk'):
             editor.filter_combo.setCurrentIndex(editor.filter_combo.findData(shader))
             wait_until(lambda:editor.preview_revision==editor.revision,editor)
