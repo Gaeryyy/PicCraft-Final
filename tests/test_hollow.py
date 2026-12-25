@@ -145,6 +145,7 @@ class HollowTests(unittest.TestCase):
     def test_crop_confirmation_and_controls(self):
         editor = HollowEditor(self.source, "sample.png", 0, "镂空拼接")
         try:
+            editor.restore_panel()
             self.assertNotEqual(editor.settings.color, "#000000")
             self.assertTrue(editor.ratio_slider.isEnabled())
             seed = editor.settings.seed

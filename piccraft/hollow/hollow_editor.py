@@ -34,12 +34,21 @@ FONT_CHOICES = (
 )
 
 
+def default_panel(width, height):
+    """与网页版一致，按长短边之差补齐，保留对称模式的比例范围。"""
+    short = min(width, height)
+    ratio = (100 * abs(width - height) + short // 2) // short if short else 100
+    return ("下" if width > height else "右",
+            100 if width == height else max(30, min(100, ratio)))
+
+
 class HollowEditor(EditorWindow):
     def __init__(self, image, image_path, mode_index, mode_name, parent=None):
         super().__init__(image, image_path, mode_index, mode_name, parent)
         self.source_image = image.copy()
         self.recommended_colors = harmonious_colors(self.preview_source)
-        self.settings = HollowSettings(seed=secrets.randbits(32),
+        side, ratio = default_panel(image.width(), image.height())
+        self.settings = HollowSettings(seed=secrets.randbits(32), side=side, ratio=ratio,
                                        color=choose_recommended_color(self.recommended_colors))
         self._ratio_dialog = None
         self._interaction = None
@@ -151,7 +160,7 @@ class HollowEditor(EditorWindow):
         self.symmetry_combo.currentTextChanged.connect(lambda value:self.change_setting(symmetry=value))
         controls.addWidget(self.symmetry_title, 2, 0)
         controls.addWidget(self.symmetry_combo, 2, 1, 1, 3)
-        self.ratio_slider, self.ratio_label = self.add_slider(controls, "色块宽度", 3, 30, 100, 100)
+        self.ratio_slider, self.ratio_label = self.add_slider(controls, "色块宽度", 3, 30, 100, self.settings.ratio)
         self.ratio_title = controls.itemAtPosition(3,0).widget()
         self.ratio_slider.setTracking(False)
         self.ratio_slider.setToolTip("对称模式只允许缩短，松开后确认裁切；随机散落可缩短或加长。")

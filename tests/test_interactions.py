@@ -63,6 +63,7 @@ class InteractionTests(unittest.TestCase):
     def test_region_selection_is_atomic_and_cancelable(self):
         editor = HollowEditor(self.image,"sample.png",0,"镂空拼接")
         try:
+            editor.restore_panel()
             editor.refresh_distribution("集中镂空")
             editor.placement_combo.setCurrentIndex(1)
             editor.choose_regions()
@@ -89,6 +90,7 @@ class InteractionTests(unittest.TestCase):
     def test_manual_add_delete_undo_and_export(self):
         editor = HollowEditor(self.image,"sample.png",0,"镂空拼接")
         try:
+            editor.restore_panel()
             editor.begin_add()
             editor.accept_rectangle(QRectF(60,80,120,160))
             editor.render_preview()
@@ -118,6 +120,7 @@ class InteractionTests(unittest.TestCase):
     def test_unlock_suppresses_all_crop_dialogs(self):
         editor = HollowEditor(self.image,"sample.png",0,"镂空拼接")
         try:
+            editor.restore_panel()
             editor.crop_lock.setChecked(False)
             for value in (90,80,70,60):
                 editor.ratio_slider.setValue(value)
@@ -207,6 +210,7 @@ class InteractionTests(unittest.TestCase):
     def test_hide_fragment_click_undo_and_export(self):
         editor = HollowEditor(self.image,"sample.png",0,"镂空拼接")
         try:
+            editor.restore_panel()
             editor.change_setting(count=1,shape="圆点")
             editor.begin_hide_fragment()
             item = editor.scene[0]

@@ -6,7 +6,7 @@ from unittest.mock import patch
 from PySide6.QtCore import QRectF
 from PySide6.QtGui import QColor,QImage
 from PySide6.QtWidgets import QApplication
-from piccraft.hollow.hollow_editor import HollowEditor
+from piccraft.hollow.hollow_editor import HollowEditor, default_panel
 from piccraft.hollow.hollow import render_hollow
 from piccraft.hollow.icon_shapes import asset_names,is_readable_shape
 
@@ -22,8 +22,21 @@ class HollowPanelTests(unittest.TestCase):
     def tearDown(self):
         self.editor.timer.stop();self.editor.discard_and_close();self.editor.deleteLater();APP.processEvents()
 
+    def test_initial_panel_matches_photo(self):
+        e = self.editor
+        self.assertEqual((e.settings.side, e.settings.ratio), ("下", 33))
+        self.assertEqual(e.ratio_slider.value(), 33)
+        self.assertTrue(e.side_buttons["下"].isChecked())
+        self.assertIn(e.settings.color, e.recommended_colors)
+        self.assertEqual(e.image_for_export().height(), 399)
+        self.assertEqual(default_panel(400, 600), ("右", 50))
+        self.assertEqual(default_panel(400, 400), ("右", 100))
+        self.assertEqual(default_panel(410, 400), ("下", 30))
+        self.assertEqual(default_panel(300, 900), ("右", 100))
+
     def test_manual_pair_updates_on_shape_switch_and_after_undo(self):
         e = self.editor
+        e.restore_panel()
         e.change_setting(count=0)
         e.shape_combo.setCurrentText("圆点")
         e.begin_add()
@@ -96,6 +109,7 @@ class HollowPanelTests(unittest.TestCase):
 
     def test_side_buttons_update_axis_and_export_geometry(self):
         e=self.editor
+        e.restore_panel()
         for side in ('上','左','下','右'):
             e.side_buttons[side].click()
             self.assertEqual(e.settings.side,side)
@@ -106,6 +120,8 @@ class HollowPanelTests(unittest.TestCase):
 
     def test_combined_delete_scope_and_collapsed_tools(self):
         e=self.editor
+        e.restore_panel()
+        e.render_preview()
         self.assertTrue(e.local_tools.isHidden())
         e.local_toggle.click();APP.processEvents()
         self.assertFalse(e.local_tools.isHidden())
